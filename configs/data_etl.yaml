@@ -1,0 +1,34 @@
+etl:
+  output_dir: "data/shards"
+  raw_sample_path: "data/raw/corpus_sample.jsonl"
+  tokenizer_path: "data/tokenizer/tokenizer.json"
+  target_tokens: 1_000_000_000
+  shard_size_tokens: 50_000_000
+  val_ratio: 0.02
+  seed: 42
+  min_chars: 120
+  max_chars: 40000
+  max_punct_ratio: 0.35
+  min_alpha_ratio: 0.55
+  min_paragraph_chars: 40
+  sources:
+    - name: "epfml/FineWeb2-HQ"
+      config: "tur_Latn"
+      split: "train"
+      text_field: "text"
+      weight: 0.50
+    - name: "HuggingFaceFW/finepdfs-edu"
+      config: "tur_Latn"
+      split: "train"
+      text_field: "text"
+      weight: 0.20
+    - name: "TFLai/Turkish-Alpaca"
+      config: null
+      split: "train"
+      text_field: "output"
+      weight: 0.20
+    - name: "wikimedia/wikipedia"
+      config: "20231101.tr"
+      split: "train"
+      text_field: "text"
+      weight: 0.10

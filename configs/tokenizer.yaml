@@ -1,0 +1,17 @@
+tokenizer:
+  vocab_size: 16384
+  min_frequency: 2
+  special_tokens:
+    - "<|pad|>"
+    - "<|bos|>"
+    - "<|eos|>"
+    - "<|mask|>"
+    - "<|user|>"
+    - "<|assistant|>"
+  output_dir: "data/tokenizer"
+  sanity_words:
+    - "Ankara'da"
+    - "evlerimizdekiler"
+    - "gelmeyeceğim"
+    - "çalışkanlığımızın"
+    - "gözlüksüzlük"
