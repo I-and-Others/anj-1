@@ -11,24 +11,20 @@ etl:
   max_punct_ratio: 0.35
   min_alpha_ratio: 0.55
   min_paragraph_chars: 40
+  log_every_docs: 10000
   sources:
     - name: "epfml/FineWeb2-HQ"
       config: "tur_Latn"
       split: "train"
       text_field: "text"
-      weight: 0.50
+      weight: 0.60
     - name: "HuggingFaceFW/finepdfs-edu"
       config: "tur_Latn"
       split: "train"
       text_field: "text"
-      weight: 0.20
-    - name: "TFLai/Turkish-Alpaca"
-      config: null
-      split: "train"
-      text_field: "output"
-      weight: 0.20
+      weight: 0.25
     - name: "wikimedia/wikipedia"
       config: "20231101.tr"
       split: "train"
       text_field: "text"
-      weight: 0.10
+      weight: 0.15

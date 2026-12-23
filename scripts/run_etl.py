@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import os
+
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+
 import argparse
 import json
 from pathlib import Path
 
 import yaml
 
-from anj.data.etl import CleanConfig, iter_hf_documents, write_shards
+from anj.data.etl import CleanConfig, SourceMixer, iter_hf_documents, write_shards
 from anj.data.tokenizer import build_tokenizer, load_tokenizer, save_tokenizer
 
 
@@ -29,17 +33,28 @@ def main() -> None:
     parser.add_argument("--offline-smoke", action="store_true", help="Use synthetic Turkish docs for offline smoke test.")
     parser.add_argument("--target-tokens", type=int, default=None)
     parser.add_argument("--output-dir", type=str, default=None)
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Resume from etl_state.json (per-source offsets, dedup, append val.bin).",
+    )
     args = parser.parse_args()
 
     cfg = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))["etl"]
     output_dir = Path(args.output_dir or ("data/shards_smoke" if args.smoke_test else cfg["output_dir"]))
-    target_tokens = args.target_tokens if args.target_tokens is not None else (None if args.smoke_test else int(cfg["target_tokens"]))
+    target_tokens = (
+        args.target_tokens
+        if args.target_tokens is not None
+        else (None if args.smoke_test else int(cfg["target_tokens"]))
+    )
+    log_every_docs = int(cfg.get("log_every_docs", 10_000))
 
     tok_path = Path(cfg["tokenizer_path"])
     if tok_path.exists():
         tokenizer = load_tokenizer(tok_path)
+        print(f"[INIT] Loaded tokenizer from {tok_path} (vocab={tokenizer.get_vocab_size():,})", flush=True)
     else:
-        print(f"Tokenizer not found at {tok_path}; training a temporary tokenizer on sample docs.")
+        print(f"[INIT] Tokenizer not found at {tok_path}; training a temporary tokenizer on sample docs.", flush=True)
         sample = _synthetic_smoke_docs(200)
         tokenizer = build_tokenizer(sample, vocab_size=16384, min_frequency=1)
         save_tokenizer(tokenizer, tok_path.parent)
@@ -57,10 +72,17 @@ def main() -> None:
     elif args.smoke_test:
         docs = list(iter_hf_documents(cfg["sources"], max_docs=1000))
         if not docs:
-            print("[WARN] No streaming docs fetched; falling back to synthetic smoke docs.")
+            print("[WARN] No streaming docs fetched; falling back to synthetic smoke docs.", flush=True)
             docs = _synthetic_smoke_docs(1000)
     else:
-        docs = iter_hf_documents(cfg["sources"], max_docs=None)
+        active_sources = [s for s in cfg["sources"] if float(s.get("weight", 0)) > 0]
+        total_weight = sum(float(s["weight"]) for s in active_sources)
+        print(
+            f"[INIT] Starting weighted streaming ETL target={target_tokens:,} tokens | "
+            + ", ".join(f"{s['name']}={100 * float(s['weight']) / total_weight:.0f}%" for s in active_sources),
+            flush=True,
+        )
+        docs = SourceMixer(sources=active_sources, target_tokens=target_tokens)
 
     stats = write_shards(
         docs=docs,
@@ -71,8 +93,10 @@ def main() -> None:
         seed=int(cfg["seed"]),
         target_tokens=target_tokens,
         clean_cfg=clean_cfg,
+        log_every_docs=log_every_docs,
+        resume=args.resume,
     )
-    print(json.dumps(stats, indent=2, ensure_ascii=False))
+    print(json.dumps(stats, indent=2, ensure_ascii=False), flush=True)
 
 
 if __name__ == "__main__":

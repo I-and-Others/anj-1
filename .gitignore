@@ -1,5 +1,6 @@
-data/
-checkpoints/
+/data/
+/checkpoints/
+/logs/
 *.bin
 *.pt
 *.pth

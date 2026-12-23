@@ -38,10 +38,9 @@ Build a clean, reproducible, from-scratch ~50M parameter Turkish language model 
 3. **Progress & Experiment Logging (No Lost State):**
    - After every completed task or phase, update `PROGRESS.md` with: date, phase/step status, git commit hash, key metrics (VRAM, tokens/sec, train/val loss), known issues, and exact next step.
    - Log every training/eval run as a single JSON line in `experiments/runs.jsonl`.
-4. **Execution Boundary (Agent vs. Human):**
-   - **Agent executes:** Project setup, dependency install, code implementation, `pytest` unit tests, and short smoke tests (e.g., 1,000-row ETL test, 20-step GPU training test).
-   - **Human executes (Agent provides copy-paste commands):** Multi-hour full ETL/sharding, full GPU training runs, Colab A100 runs, and live terminal WFC animations.
-   - Always report a concise summary to the user at the end of each phase with exact commands if a long run is needed.
+4. **Execution Boundary (Agent-Driven Execution):**
+   - **Agent executes ALL commands:** Project setup, dependency install, code implementation, `pytest` unit tests, smoke tests, full ETL/sharding, full GPU training runs, and evaluation runs. Never ask the user to manually run PowerShell/CMD commands unless explicitly blocked by external credentials/hardware.
+   - Always report a concise summary to the user at the end of each phase with verified metrics.
 5. **Code + Notebook Architecture:**
    - All core logic MUST live in modular Python files under `src/anj/`.
    - Jupyter notebooks under `notebooks/` MUST be thin wrappers importing `src/anj/` so they run identically both locally in VS Code (Jupyter extension) and on Google Colab A100.
@@ -59,7 +58,7 @@ Build a clean, reproducible, from-scratch ~50M parameter Turkish language model 
 
 ```text
 anj-1/
-├── ANJ1_MASTER_SPEC.md       # This specification
+├── anj_1_master_specification.md  # This specification
 ├── PROGRESS.md               # Living progress log updated every phase
 ├── LICENSE                   # MITNC-1.0 (Copyright (c) 2026 I&Others)
 ├── README.md                 # Project overview, usage, results table
@@ -96,6 +95,7 @@ anj-1/
 │   ├── check_env.py          # CUDA, BF16, VRAM benchmark
 │   ├── run_etl.py
 │   ├── train_tokenizer.py
+│   ├── verify_shards.py      # Shard integrity check and random decode samples
 │   ├── train.py
 │   └── demo_wfc.py
 ├── notebooks/
@@ -128,20 +128,22 @@ anj-1/
 ### Phase 1: Turkish Data ETL & 16K BPE Tokenizer
 **Goal:** Build a clean, fixed, deduplicated **1B-token Turkish pre-training corpus** (with a locked 2% validation split) and a dedicated **16,384-vocab Turkish BPE tokenizer**.
 - **Data Sources (Streaming via Hugging Face `datasets`, NEVER include any TR-Eval or HakemBench data):**
-  - `50%` `epfml/FineWeb2-HQ` (Turkish subset, high-quality filtered web)
-  - `20%` `HuggingFaceFW/finepdfs-edu` (Turkish educational PDFs)
-  - `20%` Simple Turkish stories / clean narrative text (TinyStories-style Turkish datasets)
-  - `10%` `wikimedia/wikipedia` (Turkish)
+  - `60%` `epfml/FineWeb2-HQ` (Turkish subset `tur_Latn`, high-quality filtered web)
+  - `25%` `HuggingFaceFW/finepdfs-edu` (Turkish subset `tur_Latn`, educational PDFs)
+  - `15%` `wikimedia/wikipedia` (`20231101.tr`, Turkish)
+  - Sources are streamed with a weighted quota mixer. If a source is exhausted before its quota, the remaining quota is split over the active sources in proportion to their weights; an exhausted source is never rewound or repeated.
 - **Cleaning & Deduplication (`src/anj/data/etl.py`):**
   - Normalize Unicode (NFC), strip HTML/URLs/emails/boilerplate, filter non-Turkish/noisy lines, enforce min/max document length and punctuation ratio.
-  - Exact/near-duplicate paragraph deduplication (hash-based).
-  - Reserve a deterministic **2% validation split** (`val.bin`) before sharding `train_*.bin` (`uint16` numpy memmap shards).
+  - Persistent paragraph deduplication: 64-bit paragraph hashes are written to `dedup_hashes.bin` and reloaded on resume.
+  - Per-source offsets and token counters are checkpointed in `etl_state.json`. `--resume` continues from the saved source offsets, appends to `val.bin`, and does not rewrite existing shards or `val.bin`.
+  - Reserve a deterministic **2% validation split** (`val.bin`, ~20M tokens) before sharding `train_*.bin` (`uint16` numpy memmap shards).
 - **Tokenizer (`src/anj/data/tokenizer.py`):**
   - Train a byte-level BPE tokenizer with `vocab_size = 16384`.
   - Special tokens: `<|pad|>`, `<|bos|>`, `<|eos|>`, `<|mask|>`, `<|user|>`, `<|assistant|>`.
   - Include Turkish apostrophe/suffix sanity tests (`Ankara'da`, `evlerimizdekiler`, `gelmeyeceğim`).
 - **Agent Smoke Test:** Run ETL + tokenizer on a 1,000-document sample (`--smoke-test`) and verify shard integrity + Turkish tokenization fertility.
-- **Human Full Run:** Provide exact commands to generate the full 1B-token shards (local Phase 2 runs can slice the first 200M–300M tokens; Phase 4 Colab runs use the full 1B tokens).
+- **Agent Full Run:** Agent runs `scripts/run_etl.py` to generate the full 1B-token shards and logs to `logs/etl.log` (local Phase 2 runs can slice the first 200M–300M tokens; Phase 4 Colab runs use the full 1B tokens).
+- **Agent Integrity Check:** Run `scripts/verify_shards.py` over every `train_*.bin` and `val.bin` (non-empty, token IDs < 16384, decoded Turkish samples recorded in `PROGRESS.md`).
 - **Acceptance Criteria:** `test_etl.py` passes; `val.bin` and `train_*.bin` load via memmap with zero corruption; tokenizer report logged in `PROGRESS.md`.
 
 ---
@@ -157,7 +159,7 @@ anj-1/
 - **Shared Trainer (`src/anj/training/trainer.py`):**
   - `bf16` mixed precision, `AdamW`, gradient clipping (`1.0`), gradient accumulation, WSD/Cosine LR schedule, periodic validation loss on locked `val.bin`, checkpointing, and auto-logging to `experiments/runs.jsonl`.
 - **Agent Smoke Test:** `test_models.py` verifies exact param counts, forward/backward passes, and a 50-step overfit test on 1 batch (loss must drop sharply).
-- **Human PoC Run:** Provide command for a local 200M-token PoC run of `block_mdlm` (and optionally `classic_ar`) on the 16 GB GPU.
+- **Agent PoC Run:** Agent runs a local 200M-token PoC run of `block_mdlm` (and optionally `classic_ar`) on the 16 GB GPU.
 - **Acceptance Criteria:** Both models pass `test_models.py`; PoC run produces readable Turkish tokens and logs val loss to `experiments/runs.jsonl`.
 
 ---
