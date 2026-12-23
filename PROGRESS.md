@@ -3,7 +3,7 @@
 | Date | Phase | Status | Commit | Notes |
 | --- | --- | --- | --- | --- |
 | 2026-12-23 | Phase 0: Environment, Repo & Hygiene | Done | `bec55ec` | Git repo, `MITNC-1.0` `LICENSE`, `.gitignore`, `pyproject.toml`, `README.md`, `check_env.py` verified |
-| 2026-12-23 | Phase 1: Turkish Data ETL & 16K BPE Tokenizer | Done | `<etl-fix>` | Clean 1B-token ETL: weighted 60/25/15 mixing, persistent dedup, resumable state, 2.01% val; 20 train shards + `val.bin`; integrity check passed; `pytest` 9/9 |
+| 2026-12-23 | Phase 1: Turkish Data ETL & 16K BPE Tokenizer | Done | `c31261f` | Clean 1B-token ETL: weighted 60/25/15 mixing, persistent dedup, resumable state, 2.01% val; 20 train shards + `val.bin`; integrity check passed; `pytest` 9/9 |
 
 ## Environment Verification (`scripts/check_env.py`)
 - Python: `3.14.3` (`.venv`)
