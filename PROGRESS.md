@@ -4,6 +4,7 @@
 | --- | --- | --- | --- | --- |
 | 2026-12-23 | Phase 0: Environment, Repo & Hygiene | Done | `bec55ec` | Git repo, `MITNC-1.0` `LICENSE`, `.gitignore`, `pyproject.toml`, `README.md`, `check_env.py` verified |
 | 2026-12-23 | Phase 1: Turkish Data ETL & 16K BPE Tokenizer | Done | `c31261f` | Clean 1B-token ETL: weighted 60/25/15 mixing, persistent dedup, resumable state, 2.01% val; 20 train shards + `val.bin`; integrity check passed; `pytest` 9/9 |
+| 2026-12-24 | Phase 1B: Decontamination & Val Audit | Done | pending | Audited `val.bin` (500/500 Turkish, 0 short/noisy) + scanned all 1B tokens vs HakemBench & 7 TR-Eval datasets; removed 84 contaminated spans (208,576 tok, 0.021%); post-clean audit 0/9,030 hits (0.000%) |
 
 ## Environment Verification (`scripts/check_env.py`)
 - Python: `3.14.3` (`.venv`)
@@ -40,8 +41,15 @@
   - val (`val.bin`): "yargılanacaktı. - Osmanlı Devleti Müttefik Devletlere kaldırdığı kapitülasyonları yeniden tanıyacaktı. ... Sevr Antlaşması 10 Ağustos 1920 tarihinde ..."
   - val (`val.bin`): "adet döngünüzü etkileyerek adet sürenizde dengesizliğe neden olabilir ... Anksiyete hamile kalmanızı da zorlaştırabilir. ..."
 
+## Phase 1B Decontamination & Val Audit (`scripts/audit_decontamination.py`, `scripts/decontaminate_shards.py`)
+- `val.bin` quality (500 random docs): `500/500` (100%) Turkish diacritics, `0` short (`<120` chars), `0` weird-char (`>2%`), `0` leaked special tokens (`<|pad|>`, `<|mask|>`, `<|user|>`, `<|assistant|>`).
+- Pre-clean hits detected across 1B tokens (16-token exact probes, multi-window removal): `olympiad_tr` (105/2,672 = 3.93% via `finepdfs-edu` TÜBİTAK PDFs), `bilmecebench_tr` (2/269), `belebele_tr` (1/1,261).
+- Surgical cleanup removed **84 document spans** (`208,576` tokens, `0.021%` of corpus): `olympiad_tr: 77`, `belebele_tr: 2`, `bilmecebench_tr: 2`, `xquad_tr: 2`, `hakembench_state: 1`. (`val.bin` had 0 hits.)
+- Post-clean audit (`logs/decontamination_audit.json`): **0 / 9,030 unique probes (0.000%)** across `hakembench_canary`, `hakembench_state`, `gsm8k_tr`, `arc_tr`, `olympiad_tr`, `belebele_tr`, `xquad_tr`, `humanevalplus_tr`, `bilmecebench_tr`.
+- Final corpus counts (`verify_shards.json`, `errors: []`): train `979,708,641`, val `20,082,801`, total `999,791,442`, `val_ratio_actual=0.0201`.
+
 ## Tests
-- `.venv/Scripts/python.exe -m pytest tests/test_etl.py -q`: `9 passed`
+- `.venv/Scripts/python.exe -m pytest -q`: `9 passed`
 
 ## Next Step
-- Phase 2 is not started (on hold by user request).
+- Phase 2 ready to start (awaiting user go-ahead).
