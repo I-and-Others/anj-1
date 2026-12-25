@@ -7,7 +7,8 @@
 | 2026-12-24 | Phase 1B: Decontamination & Val Audit | Done | `6064e8f` | Audited `val.bin` (500/500 Turkish, 0 short/noisy) + scanned all 1B tokens vs HakemBench & 7 TR-Eval datasets; removed 84 contaminated spans (208,576 tok, 0.021%); post-clean audit 0/9,030 hits (0.000%) |
 | 2026-12-25 | Phase 2: Baseline 50M Models (`classic_ar` & `block_mdlm`) | Done (`block_mdlm` 200M PoC) | `a57825b` | Exact param parity `50,148,864` each; `pytest` 15/15; `block_mdlm_poc_200m` finished (exit 0, 2h49m, `val_loss=5.2557`, `val_ppl=191.66`, readable Turkish verified) |
 | 2026-12-25 | Phase 3: WFC + Backtracking Inference Engine | Done | `4af9022` | `wfc_solver.py`, `visualizer.py` (Rich + HTML), `demo_wfc.py`, `test_wfc.py`; `pytest` 20/20; live benchmark shows backtracking fires (2–16/64 tok) and `wfc_backtrack_rp` raises unique ratio to `0.75–0.84` |
-| 2026-12-25 | Phase 4: Experimental Motors & Colab Runner | Running (2/4 Done on A100) | `bbf26df` | `classic_ar_1b` **DONE** (`64.8m`, `val_loss=3.3257`, `ppl=27.83`); `block_mdlm_1b` **DONE** (`140.0m`, `119.1k tok/s`, **`val_loss=4.7708`**, **`ppl=118.05`**); `tucker_3d_1b` running |
+| 2026-12-25 | Phase 4: Experimental Motors & Colab Runner | Running (2/4 Done on A100) | `60ab8a0` | `classic_ar_1b` **DONE** (`64.8m`, `val_loss=3.3257`, `ppl=27.83`); `block_mdlm_1b` **DONE** (`140.0m`, `119.1k tok/s`, **`val_loss=4.7708`**, **`ppl=118.05`**); `tucker_3d_1b` running |
+| 2026-12-25 | Phase 5: SFT & External Eval Prep | Code & Tests Done | pending | `sft.py` (assistant-only masking + `DecisionHeadModel`), read-only `HakemBenchAdapter` (Brier/ECE) & `TREvalAdapter`, updated open-science `README.md`; `pytest` 32/32 |
 
 ## Environment Verification (`scripts/check_env.py`)
 - Python: `3.14.3` (`.venv`)
