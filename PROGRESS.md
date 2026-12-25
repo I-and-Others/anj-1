@@ -5,7 +5,7 @@
 | 2026-12-23 | Phase 0: Environment, Repo & Hygiene | Done | `bec55ec` | Git repo, `MITNC-1.0` `LICENSE`, `.gitignore`, `pyproject.toml`, `README.md`, `check_env.py` verified |
 | 2026-12-23 | Phase 1: Turkish Data ETL & 16K BPE Tokenizer | Done | `c31261f` | Clean 1B-token ETL: weighted 60/25/15 mixing, persistent dedup, resumable state, 2.01% val; 20 train shards + `val.bin`; integrity check passed; `pytest` 9/9 |
 | 2026-12-24 | Phase 1B: Decontamination & Val Audit | Done | `6064e8f` | Audited `val.bin` (500/500 Turkish, 0 short/noisy) + scanned all 1B tokens vs HakemBench & 7 TR-Eval datasets; removed 84 contaminated spans (208,576 tok, 0.021%); post-clean audit 0/9,030 hits (0.000%) |
-| 2026-12-25 | Phase 2: Baseline 50M Models (`classic_ar` & `block_mdlm`) | Code & Bench Done (PoC Running) | pending | Exact param parity `50,148,864` each; `pytest` 15/15 pass (incl. KV-cache parity & 50-step overfit); bench: AR `45.5k tok/s` (9.16 GB), MDLM `20.4k tok/s` (7.72 GB) |
+| 2026-12-25 | Phase 2: Baseline 50M Models (`classic_ar` & `block_mdlm`) | Done (`block_mdlm` 200M PoC) | `a57825b` | Exact param parity `50,148,864` each; `pytest` 15/15; `block_mdlm_poc_200m` finished (exit 0, 2h49m, `val_loss=5.2557`, `val_ppl=191.66`, readable Turkish verified) |
 
 ## Environment Verification (`scripts/check_env.py`)
 - Python: `3.14.3` (`.venv`)
@@ -59,5 +59,15 @@
   - `block_mdlm` (`bs=16, ga=4`): `20,400 tok/s`, peak VRAM `7.72 GB` (~163 min for 200M tok)
 - Tests: `.venv/Scripts/python.exe -m pytest -v`: `15 passed in 14.49s`.
 
+## Phase 2B PoC Run (`block_mdlm_poc_200m`, `logs/train_block_mdlm_poc.log`)
+- Config: `configs/model_block_mdlm.yaml` (`50,148,864` params, `block_size=32`, `seq_len=512`, `bs=16`, `ga=4`, `tok/step=32,768`, `lr=6e-4` cosine)
+- Runtime: `6,104` steps, `200,015,872` tokens, `10,144.08s` (`2h49m`), avg `19,717.5 tok/s`, peak VRAM `7.91 GB`, exit `0`
+- Validation curve: `7.8132` (250) → `6.9791` (500) → `6.3725` (1000) → `5.8017` (2000) → `5.5565` (3000) → `5.4049` (4000) → `5.3083` (5000) → `5.2577` (6000) → **`5.2557` (6104, `val_ppl=191.66`)** — monotonic improvement across all 25 eval checkpoints
+- Checkpoints: `checkpoints/block_mdlm_poc_200m/best.pt`, `last.pt`, `summary.json`; logged to `experiments/runs.jsonl`
+- Turkish WFC entropy-collapse sample (`best.pt`):
+  - `"Osmanlı Devleti tarihinde önemli bir"` → `"Osmanlı Devleti tarihinde önemli bir yere sahip olan Osmanlı Devleti..."`
+  - `"Yapay zeka ve bilgisayar bilimleri alanında"` → `"Yapay zeka ve bilgisayar bilimleri alanında bilim ve teknoloji alanında..."`
+  - Observation: grammatical Turkish roots/phrases emerge clearly; entropy-only greedy collapse exhibits repetition (ideal motivation for Phase 3 WFC backtracking).
+
 ## Next Step
-- Running `block_mdlm_poc_200m` locally (logs in `logs/train_block_mdlm_poc.log`, checkpoints every 500 steps); then inspect generated Turkish tokens and proceed to Phase 3 (WFC + backtracking).
+- Phase 3: implement WFC + backtracking solver (`src/anj/inference/wfc_solver.py`, `visualizer.py`, `scripts/demo_wfc.py`, `tests/test_wfc.py`). Optionally run `classic_ar_poc_200m` (~73 min) for a direct 200M-token AR vs. block-diffusion comparison.
