@@ -1,23 +1,32 @@
-"""Unified training entry point for ANJ-1 models."""
+"""Unified training entry point for ANJ-1 models (local & Colab auto-tuned)."""
 
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
 
+import torch
+
 from anj.models import ModelConfig
 from anj.training import TrainConfig, Trainer
+from anj.training.trainer import recommend_batch_config
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train ANJ-1 model.")
     parser.add_argument("--config", required=True, help="Path to YAML model+train config.")
     parser.add_argument("--run-name", type=str, default=None)
+    parser.add_argument("--shards-dir", type=str, default=None)
+    parser.add_argument("--val-path", type=str, default=None)
     parser.add_argument("--output-dir", type=str, default=None)
+    parser.add_argument("--runs-jsonl", type=str, default=None)
     parser.add_argument("--total-tokens", type=int, default=None)
     parser.add_argument("--max-steps", type=int, default=None)
     parser.add_argument("--batch-size", type=int, default=None)
     parser.add_argument("--grad-accum", type=int, default=None)
+    parser.add_argument("--effective-batch", type=int, default=64, help="Effective sequences per step for --auto-batch.")
+    parser.add_argument("--auto-batch", action="store_true", help="Auto-select batch_size/grad_accum from GPU VRAM.")
+    parser.add_argument("--compile", action="store_true", help="Enable torch.compile on CUDA.")
     parser.add_argument("--seq-len", type=int, default=None)
     parser.add_argument("--eval-every", type=int, default=None)
     parser.add_argument("--log-every", type=int, default=None)
@@ -30,16 +39,18 @@ def main() -> None:
 
     if args.run_name is not None:
         train_cfg.run_name = args.run_name
+    if args.shards_dir is not None:
+        train_cfg.shards_dir = args.shards_dir
+    if args.val_path is not None:
+        train_cfg.val_path = args.val_path
     if args.output_dir is not None:
         train_cfg.output_dir = args.output_dir
+    if args.runs_jsonl is not None:
+        train_cfg.runs_jsonl = args.runs_jsonl
     if args.total_tokens is not None:
         train_cfg.total_tokens = args.total_tokens
     if args.max_steps is not None:
         train_cfg.max_steps = args.max_steps
-    if args.batch_size is not None:
-        train_cfg.batch_size = args.batch_size
-    if args.grad_accum is not None:
-        train_cfg.grad_accum = args.grad_accum
     if args.seq_len is not None:
         train_cfg.seq_len = args.seq_len
     if args.eval_every is not None:
@@ -48,6 +59,30 @@ def main() -> None:
         train_cfg.log_every = args.log_every
     if args.save_every is not None:
         train_cfg.save_every = args.save_every
+    if args.compile:
+        train_cfg.compile_model = True
+
+    if args.auto_batch and torch.cuda.is_available():
+        props = torch.cuda.get_device_properties(0)
+        vram_gb = props.total_memory / (1024**3)
+        bs, ga = recommend_batch_config(
+            model_cfg,
+            vram_gb=vram_gb,
+            seq_len=train_cfg.seq_len,
+            effective_batch_seqs=args.effective_batch,
+        )
+        train_cfg.batch_size = bs
+        train_cfg.grad_accum = ga
+        print(
+            f"[AUTO-BATCH] gpu={props.name} ({vram_gb:.1f}GB) -> "
+            f"batch_size={bs} grad_accum={ga} (effective={bs * ga} seqs)",
+            flush=True,
+        )
+    else:
+        if args.batch_size is not None:
+            train_cfg.batch_size = args.batch_size
+        if args.grad_accum is not None:
+            train_cfg.grad_accum = args.grad_accum
 
     resume_path = Path(args.resume) if args.resume else None
     trainer = Trainer(model_cfg, train_cfg)

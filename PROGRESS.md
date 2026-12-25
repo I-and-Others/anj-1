@@ -6,7 +6,8 @@
 | 2026-12-23 | Phase 1: Turkish Data ETL & 16K BPE Tokenizer | Done | `c31261f` | Clean 1B-token ETL: weighted 60/25/15 mixing, persistent dedup, resumable state, 2.01% val; 20 train shards + `val.bin`; integrity check passed; `pytest` 9/9 |
 | 2026-12-24 | Phase 1B: Decontamination & Val Audit | Done | `6064e8f` | Audited `val.bin` (500/500 Turkish, 0 short/noisy) + scanned all 1B tokens vs HakemBench & 7 TR-Eval datasets; removed 84 contaminated spans (208,576 tok, 0.021%); post-clean audit 0/9,030 hits (0.000%) |
 | 2026-12-25 | Phase 2: Baseline 50M Models (`classic_ar` & `block_mdlm`) | Done (`block_mdlm` 200M PoC) | `a57825b` | Exact param parity `50,148,864` each; `pytest` 15/15; `block_mdlm_poc_200m` finished (exit 0, 2h49m, `val_loss=5.2557`, `val_ppl=191.66`, readable Turkish verified) |
-| 2026-12-25 | Phase 3: WFC + Backtracking Inference Engine | Done | pending | `wfc_solver.py`, `visualizer.py` (Rich + HTML), `demo_wfc.py`, `test_wfc.py`; `pytest` 20/20; live benchmark shows backtracking fires (2–16/64 tok) and `wfc_backtrack_rp` raises unique ratio to `0.75–0.84` |
+| 2026-12-25 | Phase 3: WFC + Backtracking Inference Engine | Done | `4af9022` | `wfc_solver.py`, `visualizer.py` (Rich + HTML), `demo_wfc.py`, `test_wfc.py`; `pytest` 20/20; live benchmark shows backtracking fires (2–16/64 tok) and `wfc_backtrack_rp` raises unique ratio to `0.75–0.84` |
+| 2026-12-25 | Phase 4: Experimental Motors & Colab Runner | Code & Local Verify Done | pending | `ComplexLinear`/`ComplexSwiGLU` (`50.17M`) & `Tucker3DFFN` (`50.36M`), auto VRAM batching (80/40/24/16 GB), FP16 fallback, `--compile`, 3 notebooks; `pytest` 28/28; GPU smoke verified |
 
 ## Environment Verification (`scripts/check_env.py`)
 - Python: `3.14.3` (`.venv`)
@@ -80,5 +81,19 @@
   - `"Yapay zeka ve bilgisayar bilimleri alanında"`: `random` (`uniq=0.30, birep=0.46`), `wfc_entropy` (`uniq=0.52, birep=0.25`), `wfc_backtrack` (`bt=5, uniq=0.36, birep=0.54`), `wfc_backtrack_rp` (`bt=2, uniq=0.84, birep=0.03`, `1.52s`).
 - Key finding: pure backtracking detects low-confidence contradictions on real logits, and pairing it with `repetition_penalty=1.15` prevents re-picking the same loop token, lifting `uniq` from `0.30–0.62` to `0.75–0.84` and cutting `birep` to `0.03–0.11`.
 
+## Phase 4 Experimental Motors & Colab Runner (`src/anj/models/layers.py`, `notebooks/`)
+- **4-Way 50M Parameter Parity (`pytest` 28/28 passed):**
+  - `classic_ar`: `50,148,864`
+  - `block_mdlm`: `50,148,864`
+  - `complex_phase` (`n_layers=14, d_ff=3200`, `ComplexLinear` + modReLU `ComplexSwiGLU`): `50,172,288` (`+0.047%`)
+  - `tucker_3d` (`n_layers=13, d_ff=1184, tucker_rank=64`, `Tucker3DFFN` 3D core): `50,362,701` (`+0.426%`)
+- **RTX 5060 Ti 15-step BF16 GPU Check (`tok/step=32,768`, `bs=8, ga=8`):**
+  - `complex_phase`: `6,721–6,796 tok/s`, peak VRAM `10.50 GB`, loss `9.8061 → 8.6906` (`val=8.6172`), `gnorm=1.46` (finite & stable)
+  - `tucker_3d`: **`20,041–20,248 tok/s`** (matches baseline speed!), peak VRAM **`5.45 GB`**, loss `9.7985 → 8.2873` (`val=8.2493`), `gnorm=0.44`
+- **Auto VRAM Scaling (`recommend_batch_config` + `notebooks/01_local_or_colab_train.ipynb`):**
+  - Automatically adapts micro-batch size for `80 GB` A100, `40 GB` A100, `24 GB` L4, and `16 GB` T4/RTX 5060 Ti while preserving exact `effective_batch = 64` seqs (`32,768 tok/step`).
+  - Includes dynamic OOM fallback (halve `batch_size`, double `grad_accum`, auto `--resume`), `torch.compile` on Colab Linux, FP16 `GradScaler` fallback for T4, and Drive-backed checkpoints every `250` steps + `runs.jsonl`.
+- **Notebooks:** `01_local_or_colab_train.ipynb`, `02_wfc_visualizer.ipynb`, `03_experiment_report.ipynb`.
+
 ## Next Step
-- Decide between: (a) optional local `classic_ar_poc_200m` (~73 min) for direct 200M AR vs. MDLM comparison, or (b) proceed to Phase 4 (`complex_phase` & `tucker_3d` experimental layers + Colab 1B benchmark runner notebook).
+- Run 1B-token experiments on Colab A100 (`40/80 GB`) via `notebooks/01_local_or_colab_train.ipynb` (with `data/shards` uploaded to Drive), prioritizing `classic_ar`, `block_mdlm` (resuming/fresh), and `tucker_3d` first under the `119.59 CU` budget (`19.59` + `100`).

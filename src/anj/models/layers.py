@@ -1,4 +1,4 @@
-"""Shared Transformer building blocks for ANJ-1 (RMSNorm, RoPE, SwiGLU, attention masks)."""
+"""Shared Transformer building blocks for ANJ-1 (RMSNorm, RoPE, SwiGLU, ComplexLinear, Tucker3D)."""
 
 from __future__ import annotations
 
@@ -74,6 +74,65 @@ def apply_rope(
     return q_rot, k_rot
 
 
+class ComplexLinear(nn.Module):
+    """Complex-valued linear projection using paired real/imaginary bf16 matrices.
+
+    Computes ``(W_r + i W_i)(x_r + i x_i) = (W_r x_r - W_i x_i) + i(W_r x_i + W_i x_r)``
+    where input/output tensors store ``[real, imag]`` concatenated on the last dim.
+    """
+
+    def __init__(self, in_features: int, out_features: int) -> None:
+        super().__init__()
+        if in_features % 2 != 0 or out_features % 2 != 0:
+            raise ValueError(
+                f"ComplexLinear requires even dims, got in={in_features}, out={out_features}"
+            )
+        self.in_half = in_features // 2
+        self.out_half = out_features // 2
+        self.w_r = nn.Linear(self.in_half, self.out_half, bias=False)
+        self.w_i = nn.Linear(self.in_half, self.out_half, bias=False)
+        # Prevent generic Linear init from overriding complex variance scaling.
+        self.w_r._skip_default_init = True  # type: ignore[attr-defined]
+        self.w_i._skip_default_init = True  # type: ignore[attr-defined]
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        x_r, x_i = x.chunk(2, dim=-1)
+        out_r = self.w_r(x_r) - self.w_i(x_i)
+        out_i = self.w_r(x_i) + self.w_i(x_r)
+        return torch.cat([out_r, out_i], dim=-1)
+
+
+class ComplexSwiGLU(nn.Module):
+    """Phase-aware complex SwiGLU using modReLU magnitude gating on paired real/imag channels."""
+
+    def __init__(self, d_model: int, d_ff: int, dropout: float = 0.0, eps: float = 1e-6) -> None:
+        super().__init__()
+        if d_ff % 2 != 0:
+            raise ValueError(f"ComplexSwiGLU requires even d_ff, got {d_ff}")
+        self.eps = eps
+        self.w_gate = ComplexLinear(d_model, d_ff)
+        self.w_up = ComplexLinear(d_model, d_ff)
+        self.w_down = ComplexLinear(d_ff, d_model)
+        # Learnable per-frequency phase threshold bias for modReLU.
+        self.mod_bias = nn.Parameter(torch.zeros(d_ff // 2))
+        self.drop = nn.Dropout(dropout) if dropout > 0.0 else nn.Identity()
+
+    def _mod_relu(self, z: torch.Tensor) -> torch.Tensor:
+        z_r, z_i = z.chunk(2, dim=-1)
+        mag = torch.sqrt((z_r * z_r) + (z_i * z_i) + self.eps)
+        scale = F.silu(mag + self.mod_bias) / mag
+        return torch.cat([z_r * scale, z_i * scale], dim=-1)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        g = self._mod_relu(self.w_gate(x))
+        u_r, u_i = self.w_up(x).chunk(2, dim=-1)
+        g_r, g_i = g.chunk(2, dim=-1)
+        # Complex Hadamard product preserves constructive/destructive phase interference.
+        h_r = (g_r * u_r) - (g_i * u_i)
+        h_i = (g_r * u_i) + (g_i * u_r)
+        return self.w_down(self.drop(torch.cat([h_r, h_i], dim=-1)))
+
+
 class SwiGLU(nn.Module):
     """SwiGLU feed-forward network without biases."""
 
@@ -88,6 +147,51 @@ class SwiGLU(nn.Module):
         return self.w_down(self.drop(F.silu(self.w_gate(x)) * self.w_up(x)))
 
 
+class Tucker3DFFN(nn.Module):
+    """SwiGLU FFN augmented with a Tucker-decomposed 3D bilinear interaction branch.
+
+    The 3D core tensor ``G`` of shape ``(r, r, r)`` couples two low-rank projections
+    ``a = A x`` and ``b = B x`` multiplicatively before projecting back to ``d_model``,
+    avoiding O(d^3) parameter explosion while preserving higher-order interaction.
+    """
+
+    def __init__(
+        self,
+        d_model: int,
+        d_ff: int,
+        tucker_rank: int = 64,
+        dropout: float = 0.0,
+    ) -> None:
+        super().__init__()
+        self.swiglu = SwiGLU(d_model, d_ff, dropout=dropout)
+        self.r = tucker_rank
+        self.proj_a = nn.Linear(d_model, tucker_rank, bias=False)
+        self.proj_b = nn.Linear(d_model, tucker_rank, bias=False)
+        self.core = nn.Parameter(torch.empty(tucker_rank, tucker_rank, tucker_rank))
+        self.proj_out = nn.Linear(tucker_rank, d_model, bias=False)
+        self.branch_norm = RMSNorm(tucker_rank)
+        self.branch_scale = nn.Parameter(torch.full((1,), 0.1))
+        self.drop = nn.Dropout(dropout) if dropout > 0.0 else nn.Identity()
+
+        nn.init.normal_(self.core, mean=0.0, std=1.0 / (tucker_rank**0.75))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        base = self.swiglu(x)
+        bsz, seq_len, _ = x.shape
+        n = bsz * seq_len
+
+        a = F.silu(self.proj_a(x)).reshape(n, self.r)
+        b = self.proj_b(x).reshape(n, self.r)
+
+        # Contract along mode 0 then mode 1 using BLAS matmul + bmm (no 4D blow-up).
+        g_mat = self.core.view(self.r, self.r * self.r)
+        inter = (a @ g_mat).view(n, self.r, self.r)
+        c = torch.bmm(inter, b.unsqueeze(-1)).squeeze(-1)
+        c = self.branch_norm(c).view(bsz, seq_len, self.r)
+
+        return base + self.branch_scale * self.drop(self.proj_out(c))
+
+
 class MultiHeadAttention(nn.Module):
     """Multi-head attention using PyTorch scaled_dot_product_attention."""
 
@@ -98,10 +202,17 @@ class MultiHeadAttention(nn.Module):
         self.n_heads = cfg.n_heads
         self.head_dim = cfg.d_model // cfg.n_heads
         self.dropout = cfg.dropout
-        self.q_proj = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
-        self.k_proj = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
-        self.v_proj = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
-        self.o_proj = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
+
+        if cfg.use_complex_phase:
+            self.q_proj: nn.Module = ComplexLinear(cfg.d_model, cfg.d_model)
+            self.k_proj: nn.Module = ComplexLinear(cfg.d_model, cfg.d_model)
+            self.v_proj: nn.Module = ComplexLinear(cfg.d_model, cfg.d_model)
+            self.o_proj: nn.Module = ComplexLinear(cfg.d_model, cfg.d_model)
+        else:
+            self.q_proj = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
+            self.k_proj = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
+            self.v_proj = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
+            self.o_proj = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
 
     def forward(
         self,
@@ -129,7 +240,6 @@ class MultiHeadAttention(nn.Module):
 
         drop_p = self.dropout if self.training else 0.0
         if attn_mask is not None:
-            # Ensure mask is boolean or same dtype as q for SDPA.
             if attn_mask.dtype != torch.bool and attn_mask.dtype != q.dtype:
                 attn_mask = attn_mask.to(q.dtype)
             out = F.scaled_dot_product_attention(
@@ -147,14 +257,24 @@ class MultiHeadAttention(nn.Module):
 
 
 class TransformerBlock(nn.Module):
-    """Pre-norm Transformer block (RMSNorm + MHA + RMSNorm + SwiGLU)."""
+    """Pre-norm Transformer block with pluggable complex-phase or Tucker-3D layers."""
 
     def __init__(self, cfg: ModelConfig) -> None:
         super().__init__()
         self.norm1 = RMSNorm(cfg.d_model, eps=cfg.norm_eps)
         self.attn = MultiHeadAttention(cfg)
         self.norm2 = RMSNorm(cfg.d_model, eps=cfg.norm_eps)
-        self.ffn = SwiGLU(cfg.d_model, cfg.d_ff, dropout=cfg.dropout)
+        if cfg.use_complex_phase:
+            self.ffn: nn.Module = ComplexSwiGLU(cfg.d_model, cfg.d_ff, dropout=cfg.dropout)
+        elif cfg.use_tucker_3d:
+            self.ffn = Tucker3DFFN(
+                cfg.d_model,
+                cfg.d_ff,
+                tucker_rank=cfg.tucker_rank,
+                dropout=cfg.dropout,
+            )
+        else:
+            self.ffn = SwiGLU(cfg.d_model, cfg.d_ff, dropout=cfg.dropout)
         self.drop = nn.Dropout(cfg.dropout) if cfg.dropout > 0.0 else nn.Identity()
 
     def forward(
@@ -211,13 +331,15 @@ def build_block_diffusion_mask(
 
 
 def init_transformer_weights(module: nn.Module, n_layers: int) -> None:
-    """GPT-style scaled normal initialization."""
-    if isinstance(module, nn.Linear):
+    """Scaled normal initialization preserving variance across real and complex layers."""
+    if isinstance(module, ComplexLinear):
+        std = 0.02 / math.sqrt(2.0)
+        nn.init.normal_(module.w_r.weight, mean=0.0, std=std)
+        nn.init.normal_(module.w_i.weight, mean=0.0, std=std)
+    elif isinstance(module, nn.Linear) and not getattr(module, "_skip_default_init", False):
         nn.init.normal_(module.weight, mean=0.0, std=0.02)
         if module.bias is not None:
             nn.init.zeros_(module.bias)
     elif isinstance(module, nn.Embedding):
         nn.init.normal_(module.weight, mean=0.0, std=0.02)
-    # Optional residual projection scaling happens outside if desired.
     _ = n_layers
-    _ = math.sqrt

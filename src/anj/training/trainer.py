@@ -1,4 +1,4 @@
-"""Shared BF16 AdamW trainer for ClassicARModel and BlockMDLMModel."""
+"""Shared BF16/FP16 AdamW trainer with auto VRAM batch sizing for ANJ-1."""
 
 from __future__ import annotations
 
@@ -17,6 +17,63 @@ import yaml
 
 from anj.data.dataset import MemmapTokenDataset
 from anj.models import BlockMDLMModel, ClassicARModel, ModelConfig
+
+
+def recommend_batch_config(
+    model_cfg: ModelConfig,
+    vram_gb: float,
+    seq_len: int = 512,
+    effective_batch_seqs: int = 64,
+) -> tuple[int, int]:
+    """Select (micro_batch_size, grad_accum) to fill GPU VRAM while preserving effective batch.
+
+    Always keeps ``micro_batch_size * grad_accum == effective_batch_seqs`` (when divisible)
+    so runs across A100-80GB, A100-40GB, L4-24GB, and 16GB GPUs stay comparable.
+    """
+    is_diffusion = model_cfg.arch == "block_mdlm"
+    is_complex = is_diffusion and model_cfg.use_complex_phase
+    is_tucker = is_diffusion and model_cfg.use_tucker_3d
+
+    if vram_gb >= 70.0:
+        # A100 80 GB: fill VRAM cleanly with minimal grad_accum.
+        if not is_diffusion:
+            micro = min(128, effective_batch_seqs)
+        elif is_complex:
+            micro = min(32, effective_batch_seqs)  # ~10.5GB @ bs=8 -> ~38GB @ bs=32
+        else:
+            micro = min(64, effective_batch_seqs)
+    elif vram_gb >= 35.0:
+        # A100 40 GB: safe high-utilization micro batch.
+        if not is_diffusion:
+            micro = min(64, effective_batch_seqs)
+        elif is_complex:
+            micro = min(16, effective_batch_seqs)  # ~10.5GB @ bs=8 -> ~20GB @ bs=16
+        elif is_tucker:
+            micro = min(32, effective_batch_seqs)  # ~5.5GB @ bs=8 -> ~20GB @ bs=32
+        else:
+            micro = min(32, effective_batch_seqs)
+    elif vram_gb >= 20.0:
+        # L4 24 GB
+        if not is_diffusion:
+            micro = min(32, effective_batch_seqs)
+        elif is_complex:
+            micro = min(16, effective_batch_seqs)
+        else:
+            micro = min(16, effective_batch_seqs)
+    else:
+        # 16 GB class (RTX 5060 Ti / T4)
+        micro = min(32 if not is_diffusion else (8 if (is_complex or is_tucker) else 16), effective_batch_seqs)
+
+    # Scale down cleanly for longer sequence lengths.
+    if seq_len > 512:
+        micro = max(1, micro // max(1, seq_len // 512))
+
+    # Ensure micro divides effective_batch_seqs cleanly.
+    while micro > 1 and effective_batch_seqs % micro != 0:
+        micro //= 2
+    micro = max(1, micro)
+    grad_accum = max(1, effective_batch_seqs // micro)
+    return micro, grad_accum
 
 
 @dataclass
@@ -40,13 +97,14 @@ class TrainConfig:
     warmup_ratio: float = 0.05
     lr_schedule: str = "cosine"  # "cosine" | "wsd"
     wsd_decay_ratio: float = 0.15
-    log_every: int = 20
-    eval_every: int = 200
+    log_every: int = 25
+    eval_every: int = 250
     eval_batches: int = 40
-    save_every: int = 1000
+    save_every: int = 250
     seed: int = 42
     num_workers: int = 0
     bf16: bool = True
+    compile_model: bool = False
     device: str = "cuda"
 
     def to_dict(self) -> dict[str, Any]:
@@ -93,7 +151,6 @@ def get_lr(
         progress = float(step - decay_start) / float(max(total_steps - decay_start, 1))
         return min_lr + 0.5 * (max_lr - min_lr) * (1.0 + math.cos(math.pi * progress))
 
-    # Default: cosine decay
     progress = float(step - warmup_steps) / float(max(total_steps - warmup_steps, 1))
     return min_lr + 0.5 * (max_lr - min_lr) * (1.0 + math.cos(math.pi * progress))
 
@@ -106,7 +163,7 @@ def _append_jsonl(path: str | Path, payload: dict[str, Any]) -> None:
 
 
 class Trainer:
-    """Shared training engine for classic AR and block diffusion models."""
+    """Shared training engine for classic AR, block diffusion, complex-phase, and Tucker-3D."""
 
     def __init__(self, model_cfg: ModelConfig, train_cfg: TrainConfig) -> None:
         self.model_cfg = model_cfg
@@ -124,14 +181,22 @@ class Trainer:
         self.use_bf16 = bool(
             train_cfg.bf16 and self.device.type == "cuda" and torch.cuda.is_bf16_supported()
         )
-        self.amp_dtype = torch.bfloat16 if self.use_bf16 else torch.float32
+        self.use_fp16 = bool(
+            train_cfg.bf16 and self.device.type == "cuda" and not self.use_bf16
+        )
+        self.amp_enabled = self.use_bf16 or self.use_fp16
+        self.amp_dtype = torch.bfloat16 if self.use_bf16 else (torch.float16 if self.use_fp16 else torch.float32)
+        self.scaler = torch.amp.GradScaler("cuda", enabled=self.use_fp16)
 
-        self.model = build_model(model_cfg).to(self.device)
-        self.param_count = self.model.count_parameters(trainable_only=True)  # type: ignore[operator]
+        self.raw_model = build_model(model_cfg).to(self.device)
+        self.param_count = self.raw_model.count_parameters(trainable_only=True)  # type: ignore[operator]
+        if train_cfg.compile_model and self.device.type == "cuda":
+            self.model: nn.Module = torch.compile(self.raw_model)  # type: ignore[assignment]
+        else:
+            self.model = self.raw_model
 
-        # Separate weight decay: apply only to 2D+ weights (matrices / embeddings).
-        decay_params = [p for n, p in self.model.named_parameters() if p.requires_grad and p.ndim >= 2]
-        nodecay_params = [p for n, p in self.model.named_parameters() if p.requires_grad and p.ndim < 2]
+        decay_params = [p for _, p in self.raw_model.named_parameters() if p.requires_grad and p.ndim >= 2]
+        nodecay_params = [p for _, p in self.raw_model.named_parameters() if p.requires_grad and p.ndim < 2]
         optim_groups = [
             {"params": decay_params, "weight_decay": train_cfg.weight_decay},
             {"params": nodecay_params, "weight_decay": 0.0},
@@ -207,7 +272,9 @@ class Trainer:
         for x, y in val_loader:
             x = x.to(self.device, non_blocking=True)
             y = y.to(self.device, non_blocking=True)
-            with torch.amp.autocast(device_type=self.device.type, dtype=self.amp_dtype, enabled=self.use_bf16):
+            with torch.amp.autocast(
+                device_type=self.device.type, dtype=self.amp_dtype, enabled=self.amp_enabled
+            ):
                 loss, ce = self._compute_batch_loss(x, y, eval_generator=eval_gen)
             total_loss += float(loss.item())
             total_ce += float(ce.item())
@@ -229,7 +296,7 @@ class Trainer:
         ckpt_path = self.out_dir / filename
         tmp = ckpt_path.with_suffix(".pt.tmp")
         payload = {
-            "model_state": self.model.state_dict(),
+            "model_state": self.raw_model.state_dict(),
             "optimizer_state": self.optimizer.state_dict(),
             "model_cfg": self.model_cfg.to_dict(),
             "train_cfg": self.train_cfg.to_dict(),
@@ -244,7 +311,7 @@ class Trainer:
 
     def load_checkpoint(self, path: str | Path) -> None:
         ckpt = torch.load(path, map_location=self.device, weights_only=False)
-        self.model.load_state_dict(ckpt["model_state"])
+        self.raw_model.load_state_dict(ckpt["model_state"])
         self.optimizer.load_state_dict(ckpt["optimizer_state"])
         self.step = int(ckpt["step"])
         self.best_val_loss = float(ckpt.get("best_val_loss", float("inf")))
@@ -260,11 +327,17 @@ class Trainer:
         if self.device.type == "cuda":
             torch.cuda.reset_peak_memory_stats(self.device)
 
+        variant = (
+            "complex_phase"
+            if self.model_cfg.use_complex_phase
+            else ("tucker_3d" if self.model_cfg.use_tucker_3d else self.model_cfg.arch)
+        )
+        amp_label = "bf16" if self.use_bf16 else ("fp16" if self.use_fp16 else "fp32")
         print(
-            f"[INIT] run={self.train_cfg.run_name} arch={self.model_cfg.arch} "
-            f"params={self.param_count:,} bf16={self.use_bf16} "
-            f"device={self.device} tok/step={self.tokens_per_step:,} "
-            f"total_steps={self.total_steps:,}",
+            f"[INIT] run={self.train_cfg.run_name} variant={variant} "
+            f"params={self.param_count:,} amp={amp_label} "
+            f"bs={self.train_cfg.batch_size} ga={self.train_cfg.grad_accum} "
+            f"tok/step={self.tokens_per_step:,} total_steps={self.total_steps:,}",
             flush=True,
         )
 
@@ -303,16 +376,22 @@ class Trainer:
                 x = x.to(self.device, non_blocking=True)
                 y = y.to(self.device, non_blocking=True)
 
-                with torch.amp.autocast(device_type=self.device.type, dtype=self.amp_dtype, enabled=self.use_bf16):
+                with torch.amp.autocast(
+                    device_type=self.device.type, dtype=self.amp_dtype, enabled=self.amp_enabled
+                ):
                     loss, ce = self._compute_batch_loss(x, y)
                     scaled_loss = loss / float(self.train_cfg.grad_accum)
 
-                scaled_loss.backward()
+                self.scaler.scale(scaled_loss).backward()
                 step_loss += float(loss.item()) / float(self.train_cfg.grad_accum)
                 step_ce += float(ce.item()) / float(self.train_cfg.grad_accum)
 
-            grad_norm = float(torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.train_cfg.grad_clip).item())
-            self.optimizer.step()
+            self.scaler.unscale_(self.optimizer)
+            grad_norm = float(
+                torch.nn.utils.clip_grad_norm_(self.raw_model.parameters(), self.train_cfg.grad_clip).item()
+            )
+            self.scaler.step(self.optimizer)
+            self.scaler.update()
 
             self.step += 1
             running_loss += step_loss
@@ -371,10 +450,13 @@ class Trainer:
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "run_name": self.train_cfg.run_name,
             "arch": self.model_cfg.arch,
+            "variant": variant,
             "params": self.param_count,
             "steps": self.step,
             "tokens_seen": tokens_seen,
             "seq_len": self.train_cfg.seq_len,
+            "batch_size": self.train_cfg.batch_size,
+            "grad_accum": self.train_cfg.grad_accum,
             "block_size": self.model_cfg.block_size if self.model_cfg.arch == "block_mdlm" else None,
             "loss_weighting": self.model_cfg.loss_weighting if self.model_cfg.arch == "block_mdlm" else "ce",
             "elapsed_seconds": round(elapsed, 2),
