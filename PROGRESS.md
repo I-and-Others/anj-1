@@ -4,7 +4,8 @@
 | --- | --- | --- | --- | --- |
 | 2026-12-23 | Phase 0: Environment, Repo & Hygiene | Done | `bec55ec` | Git repo, `MITNC-1.0` `LICENSE`, `.gitignore`, `pyproject.toml`, `README.md`, `check_env.py` verified |
 | 2026-12-23 | Phase 1: Turkish Data ETL & 16K BPE Tokenizer | Done | `c31261f` | Clean 1B-token ETL: weighted 60/25/15 mixing, persistent dedup, resumable state, 2.01% val; 20 train shards + `val.bin`; integrity check passed; `pytest` 9/9 |
-| 2026-12-24 | Phase 1B: Decontamination & Val Audit | Done | pending | Audited `val.bin` (500/500 Turkish, 0 short/noisy) + scanned all 1B tokens vs HakemBench & 7 TR-Eval datasets; removed 84 contaminated spans (208,576 tok, 0.021%); post-clean audit 0/9,030 hits (0.000%) |
+| 2026-12-24 | Phase 1B: Decontamination & Val Audit | Done | `6064e8f` | Audited `val.bin` (500/500 Turkish, 0 short/noisy) + scanned all 1B tokens vs HakemBench & 7 TR-Eval datasets; removed 84 contaminated spans (208,576 tok, 0.021%); post-clean audit 0/9,030 hits (0.000%) |
+| 2026-12-25 | Phase 2: Baseline 50M Models (`classic_ar` & `block_mdlm`) | Code & Bench Done (PoC Running) | pending | Exact param parity `50,148,864` each; `pytest` 15/15 pass (incl. KV-cache parity & 50-step overfit); bench: AR `45.5k tok/s` (9.16 GB), MDLM `20.4k tok/s` (7.72 GB) |
 
 ## Environment Verification (`scripts/check_env.py`)
 - Python: `3.14.3` (`.venv`)
@@ -48,8 +49,15 @@
 - Post-clean audit (`logs/decontamination_audit.json`): **0 / 9,030 unique probes (0.000%)** across `hakembench_canary`, `hakembench_state`, `gsm8k_tr`, `arc_tr`, `olympiad_tr`, `belebele_tr`, `xquad_tr`, `humanevalplus_tr`, `bilmecebench_tr`.
 - Final corpus counts (`verify_shards.json`, `errors: []`): train `979,708,641`, val `20,082,801`, total `999,791,442`, `val_ratio_actual=0.0201`.
 
-## Tests
-- `.venv/Scripts/python.exe -m pytest -q`: `9 passed`
+## Phase 2 Baseline Models & GPU Benchmark (`src/anj/models/`, `src/anj/training/`, `scripts/train.py`)
+- Exact parameter parity (`vocab_size=16,384`, `d_model=512`, `n_heads=8`, `n_layers=13`, `d_ff=1408`, tied embeddings):
+  - `ClassicARModel`: `50,148,864` params
+  - `BlockMDLMModel` (`block_size=32`, BD3LM concatenated `[x_0 | x_t]`): `50,148,864` params
+- Verified invariants (`tests/test_models.py`): zero clean-from-noisy leakage, exact KV-cache train/inference parity, 50-step single-batch overfit for both models.
+- RTX 5060 Ti 16 GB BF16 benchmark (`seq_len=512`, `tok/step=32,768`):
+  - `classic_ar` (`bs=32, ga=2`): `45,500 tok/s`, peak VRAM `9.16 GB` (~73 min for 200M tok)
+  - `block_mdlm` (`bs=16, ga=4`): `20,400 tok/s`, peak VRAM `7.72 GB` (~163 min for 200M tok)
+- Tests: `.venv/Scripts/python.exe -m pytest -v`: `15 passed in 14.49s`.
 
 ## Next Step
-- Phase 2 ready to start (awaiting user go-ahead).
+- Running `block_mdlm_poc_200m` locally (logs in `logs/train_block_mdlm_poc.log`, checkpoints every 500 steps); then inspect generated Turkish tokens and proceed to Phase 3 (WFC + backtracking).
