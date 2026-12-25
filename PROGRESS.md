@@ -6,6 +6,7 @@
 | 2026-12-23 | Phase 1: Turkish Data ETL & 16K BPE Tokenizer | Done | `c31261f` | Clean 1B-token ETL: weighted 60/25/15 mixing, persistent dedup, resumable state, 2.01% val; 20 train shards + `val.bin`; integrity check passed; `pytest` 9/9 |
 | 2026-12-24 | Phase 1B: Decontamination & Val Audit | Done | `6064e8f` | Audited `val.bin` (500/500 Turkish, 0 short/noisy) + scanned all 1B tokens vs HakemBench & 7 TR-Eval datasets; removed 84 contaminated spans (208,576 tok, 0.021%); post-clean audit 0/9,030 hits (0.000%) |
 | 2026-12-25 | Phase 2: Baseline 50M Models (`classic_ar` & `block_mdlm`) | Done (`block_mdlm` 200M PoC) | `a57825b` | Exact param parity `50,148,864` each; `pytest` 15/15; `block_mdlm_poc_200m` finished (exit 0, 2h49m, `val_loss=5.2557`, `val_ppl=191.66`, readable Turkish verified) |
+| 2026-12-25 | Phase 3: WFC + Backtracking Inference Engine | Done | pending | `wfc_solver.py`, `visualizer.py` (Rich + HTML), `demo_wfc.py`, `test_wfc.py`; `pytest` 20/20; live benchmark shows backtracking fires (2–16/64 tok) and `wfc_backtrack_rp` raises unique ratio to `0.75–0.84` |
 
 ## Environment Verification (`scripts/check_env.py`)
 - Python: `3.14.3` (`.venv`)
@@ -69,5 +70,15 @@
   - `"Yapay zeka ve bilgisayar bilimleri alanında"` → `"Yapay zeka ve bilgisayar bilimleri alanında bilim ve teknoloji alanında..."`
   - Observation: grammatical Turkish roots/phrases emerge clearly; entropy-only greedy collapse exhibits repetition (ideal motivation for Phase 3 WFC backtracking).
 
+## Phase 3 WFC + Backtracking Engine (`src/anj/inference/`, `scripts/demo_wfc.py`, `tests/test_wfc.py`)
+- Implemented 3 strategies (`random`, `wfc_entropy`, `wfc_backtrack`) with KV-cache progression, confidence-drop re-masking, `max_backtracks_per_block` guard, and optional repetition penalty.
+- Visualizers: `render_step_rich` / `run_rich_live_demo` (terminal) and `render_trace_html` (notebooks) using dim gray (`<|mask|>`), green (collapsed), yellow (backtracked).
+- Tests: `.venv/Scripts/python.exe -m pytest -v`: **`20 passed in 4.79s`** (termination, KV progression, deterministic backtrack trigger + bound, Rich/HTML rendering).
+- Live benchmark on `checkpoints/block_mdlm_poc_200m/best.pt` (2 blocks / 64 tokens, `logs/wfc_demo.json`, `logs/wfc_trace.html`):
+  - `"Ankara'da bugün hava"`: `random` (`uniq=0.61, birep=0.06`), `wfc_entropy` (`uniq=0.62, birep=0.14`), `wfc_backtrack` (`bt=6, uniq=0.62, birep=0.21`), `wfc_backtrack_rp` (`bt=5, uniq=0.84, birep=0.03`, `1.63s`).
+  - `"Osmanlı Devleti tarihinde önemli bir"`: `random` (`uniq=0.62, birep=0.08`), `wfc_entropy` (`uniq=0.59, birep=0.19`), `wfc_backtrack` (`bt=9, uniq=0.56, birep=0.29`), `wfc_backtrack_rp` (`bt=16, uniq=0.75, birep=0.11`, `1.85s`).
+  - `"Yapay zeka ve bilgisayar bilimleri alanında"`: `random` (`uniq=0.30, birep=0.46`), `wfc_entropy` (`uniq=0.52, birep=0.25`), `wfc_backtrack` (`bt=5, uniq=0.36, birep=0.54`), `wfc_backtrack_rp` (`bt=2, uniq=0.84, birep=0.03`, `1.52s`).
+- Key finding: pure backtracking detects low-confidence contradictions on real logits, and pairing it with `repetition_penalty=1.15` prevents re-picking the same loop token, lifting `uniq` from `0.30–0.62` to `0.75–0.84` and cutting `birep` to `0.03–0.11`.
+
 ## Next Step
-- Phase 3: implement WFC + backtracking solver (`src/anj/inference/wfc_solver.py`, `visualizer.py`, `scripts/demo_wfc.py`, `tests/test_wfc.py`). Optionally run `classic_ar_poc_200m` (~73 min) for a direct 200M-token AR vs. block-diffusion comparison.
+- Decide between: (a) optional local `classic_ar_poc_200m` (~73 min) for direct 200M AR vs. MDLM comparison, or (b) proceed to Phase 4 (`complex_phase` & `tucker_3d` experimental layers + Colab 1B benchmark runner notebook).
