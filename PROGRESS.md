@@ -7,7 +7,7 @@
 | 2026-12-24 | Phase 1B: Decontamination & Val Audit | Done | `6064e8f` | Audited `val.bin` (500/500 Turkish, 0 short/noisy) + scanned all 1B tokens vs HakemBench & 7 TR-Eval datasets; removed 84 contaminated spans (208,576 tok, 0.021%); post-clean audit 0/9,030 hits (0.000%) |
 | 2026-12-25 | Phase 2: Baseline 50M Models (`classic_ar` & `block_mdlm`) | Done (`block_mdlm` 200M PoC) | `a57825b` | Exact param parity `50,148,864` each; `pytest` 15/15; `block_mdlm_poc_200m` finished (exit 0, 2h49m, `val_loss=5.2557`, `val_ppl=191.66`, readable Turkish verified) |
 | 2026-12-25 | Phase 3: WFC + Backtracking Inference Engine | Done | `4af9022` | `wfc_solver.py`, `visualizer.py` (Rich + HTML), `demo_wfc.py`, `test_wfc.py`; `pytest` 20/20; live benchmark shows backtracking fires (2–16/64 tok) and `wfc_backtrack_rp` raises unique ratio to `0.75–0.84` |
-| 2026-12-25 | Phase 4: Experimental Motors & Colab Runner | Code & Local Verify Done | pending | `ComplexLinear`/`ComplexSwiGLU` (`50.17M`) & `Tucker3DFFN` (`50.36M`), auto VRAM batching (80/40/24/16 GB), FP16 fallback, `--compile`, 3 notebooks; `pytest` 28/28; GPU smoke verified |
+| 2026-12-25 | Phase 4: Experimental Motors & Colab Runner | Running (1/4 Done on A100) | `c5d64ce` | `classic_ar_1b` **DONE** on A100-40GB (`64.8m`, `257.3k tok/s`, **`val_loss=3.3257`**, **`ppl=27.83`**); `block_mdlm_1b` running automatically |
 
 ## Environment Verification (`scripts/check_env.py`)
 - Python: `3.14.3` (`.venv`)
@@ -95,5 +95,10 @@
   - Includes dynamic OOM fallback (halve `batch_size`, double `grad_accum`, auto `--resume`), `torch.compile` on Colab Linux, FP16 `GradScaler` fallback for T4, and Drive-backed checkpoints every `250` steps + `runs.jsonl`.
 - **Notebooks:** `01_local_or_colab_train.ipynb`, `02_wfc_visualizer.ipynb`, `03_experiment_report.ipynb`.
 
+## Phase 4 Colab A100-40GB 1B-Token Results (live)
+| Run | Variant | Params | Tokens | Elapsed | Avg tok/s | Peak VRAM | Best Val Loss | Final Val PPL |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `classic_ar_1b` | `classic_ar` | `50,148,864` | `1,000,013,824` | `3,886.7s` (`64.8m`) | `257,291.4` | `11.17 GB` | **`3.3257`** | **`27.83`** |
+
 ## Next Step
-- Run 1B-token experiments on Colab A100 (`40/80 GB`) via `notebooks/01_local_or_colab_train.ipynb` (with `data/shards` uploaded to Drive), prioritizing `classic_ar`, `block_mdlm` (resuming/fresh), and `tucker_3d` first under the `119.59 CU` budget (`19.59` + `100`).
+- Monitor `block_mdlm_1b` (auto-running in Colab queue), then `tucker_3d_1b` and `quantum_phase_1b`; sync final Drive `runs.jsonl` and move to Phase 5 (`ANJ-1-Instruct`, `ANJ-1-Karar`, `HakemBench`, `TR-Eval`).
