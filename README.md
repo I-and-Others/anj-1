@@ -30,8 +30,8 @@ Audited with [`scripts/audit_decontamination.py`](scripts/audit_decontamination.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `classic_ar_1b` | `50,148,864` | `1,000,013,824` | `64.8m` | `257,291 tok/s` | `11.17 GB` | **`3.3257`** | **`27.83`** |
 | `block_mdlm_1b` | `50,148,864` | `1,000,013,824` | `140.0m` | `119,054 tok/s` | `9.85 GB` | **`4.7708`** | **`118.05`** |
-| `tucker_3d_1b` | `50,362,701` | `1B` | *running* | — | — | — | — |
-| `quantum_phase_1b` | `50,172,288` | `1B` | *queued* | — | — | — | — |
+| `tucker_3d_1b` | `50,362,701` | `1,000,013,824` | `170.9m` | `97,548 tok/s` | `13.31 GB` | **`4.7808`** | **`119.20`** |
+| `quantum_phase_1b` | `50,172,288` | `1B` | *running* | — | — | — | — |
 
 *(Note: `classic_ar` predicts next tokens from 100% clean prefixes; `block_mdlm` reconstructs blocks with average 52.5% masking, so raw losses are directly comparable across diffusion variants and evaluated head-to-head on downstream Turkish benchmarks.)*
 

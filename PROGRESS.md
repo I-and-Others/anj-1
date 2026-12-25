@@ -7,7 +7,7 @@
 | 2026-12-24 | Phase 1B: Decontamination & Val Audit | Done | `6064e8f` | Audited `val.bin` (500/500 Turkish, 0 short/noisy) + scanned all 1B tokens vs HakemBench & 7 TR-Eval datasets; removed 84 contaminated spans (208,576 tok, 0.021%); post-clean audit 0/9,030 hits (0.000%) |
 | 2026-12-25 | Phase 2: Baseline 50M Models (`classic_ar` & `block_mdlm`) | Done (`block_mdlm` 200M PoC) | `a57825b` | Exact param parity `50,148,864` each; `pytest` 15/15; `block_mdlm_poc_200m` finished (exit 0, 2h49m, `val_loss=5.2557`, `val_ppl=191.66`, readable Turkish verified) |
 | 2026-12-25 | Phase 3: WFC + Backtracking Inference Engine | Done | `4af9022` | `wfc_solver.py`, `visualizer.py` (Rich + HTML), `demo_wfc.py`, `test_wfc.py`; `pytest` 20/20; live benchmark shows backtracking fires (2–16/64 tok) and `wfc_backtrack_rp` raises unique ratio to `0.75–0.84` |
-| 2026-12-25 | Phase 4: Experimental Motors & Colab Runner | Running (2/4 Done on A100) | `60ab8a0` | `classic_ar_1b` **DONE** (`64.8m`, `val_loss=3.3257`, `ppl=27.83`); `block_mdlm_1b` **DONE** (`140.0m`, `119.1k tok/s`, **`val_loss=4.7708`**, **`ppl=118.05`**); `tucker_3d_1b` running |
+| 2026-12-25 | Phase 4: Experimental Motors & Colab Runner | Running (3/4 Done on A100) | `7048370` | `classic_ar_1b` (`3.3257`), `block_mdlm_1b` (`4.7708`), `tucker_3d_1b` **DONE** (`170.9m`, `97.5k tok/s`, **`val_loss=4.7808`**, **`ppl=119.20`**); `quantum_phase_1b` running |
 | 2026-12-25 | Phase 5: SFT & External Eval Prep | Code & Tests Done | pending | `sft.py` (assistant-only masking + `DecisionHeadModel`), read-only `HakemBenchAdapter` (Brier/ECE) & `TREvalAdapter`, updated open-science `README.md`; `pytest` 32/32 |
 
 ## Environment Verification (`scripts/check_env.py`)
@@ -101,6 +101,7 @@
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `classic_ar_1b` | `classic_ar` | `50,148,864` | `1,000,013,824` | `3,886.7s` (`64.8m`) | `257,291.4` | `11.17 GB` | **`3.3257`** | **`27.83`** |
 | `block_mdlm_1b` | `block_mdlm` | `50,148,864` | `1,000,013,824` | `8,399.7s` (`140.0m`) | `119,054.1` | `9.85 GB` | **`4.7708`** | **`118.05`** |
+| `tucker_3d_1b` | `tucker_3d` | `50,362,701` | `1,000,013,824` | `10,251.5s` (`170.9m`) | `97,547.7` | `13.31 GB` | **`4.7808`** | **`119.20`** |
 
 ## Next Step
-- Monitor `tucker_3d_1b` (auto-running in Colab queue, ETA ~2.4h) and then `quantum_phase_1b`; sync final Drive `runs.jsonl` and move to Phase 5 (`ANJ-1-Instruct`, `ANJ-1-Karar`, `HakemBench`, `TR-Eval`).
+- Monitor `quantum_phase_1b` (4/4 in Colab queue, auto-started at 21:05 TR); check its real `torch.compile` throughput and remaining CU, then move to Phase 5 (`ANJ-1-Instruct`, `ANJ-1-Karar`, `HakemBench`, `TR-Eval`).
