@@ -152,20 +152,20 @@ class BlockMDLMModel(nn.Module):
         }
 
     @torch.no_grad()
-    def forward_block(
+    def forward_block_with_hidden(
         self,
         block_tokens: torch.Tensor,
         start_pos: int,
         kv_caches: list[tuple[torch.Tensor, torch.Tensor] | None] | None = None,
         update_cache: bool = False,
-    ) -> tuple[torch.Tensor, list[tuple[torch.Tensor, torch.Tensor] | None] | None]:
-        """Single-block bidirectional forward pass against optional clean prefix KV cache.
+    ) -> tuple[torch.Tensor, torch.Tensor, list[tuple[torch.Tensor, torch.Tensor] | None] | None]:
+        """Single-block forward pass returning ``(logits, norm_hidden, kv_caches)``.
 
-        Used by Phase 3 WFC / backtracking inference:
-        - When ``update_cache=False``, scores the noisy active block without polluting KV cache.
-        - When ``update_cache=True``, commits a fully collapsed clean block into KV cache.
+        Exposes the final normalized hidden state for lightweight inference-time
+        heads (such as the learned WFC backtrack verifier) without changing
+        ``forward_block`` semantics.
         """
-        bsz, blk_len = block_tokens.shape
+        _, blk_len = block_tokens.shape
         device = block_tokens.device
         x = self.tok_emb(block_tokens)
         positions = torch.arange(start_pos, start_pos + blk_len, device=device)
@@ -186,5 +186,28 @@ class BlockMDLMModel(nn.Module):
             if update_cache:
                 new_caches.append(new_kv)
 
-        logits = self.lm_head(self.norm_f(x))
-        return logits, (new_caches if update_cache else kv_caches)
+        hidden = self.norm_f(x)
+        logits = self.lm_head(hidden)
+        return logits, hidden, (new_caches if update_cache else kv_caches)
+
+    @torch.no_grad()
+    def forward_block(
+        self,
+        block_tokens: torch.Tensor,
+        start_pos: int,
+        kv_caches: list[tuple[torch.Tensor, torch.Tensor] | None] | None = None,
+        update_cache: bool = False,
+    ) -> tuple[torch.Tensor, list[tuple[torch.Tensor, torch.Tensor] | None] | None]:
+        """Single-block bidirectional forward pass against optional clean prefix KV cache.
+
+        Used by Phase 3 WFC / backtracking inference:
+        - When ``update_cache=False``, scores the noisy active block without polluting KV cache.
+        - When ``update_cache=True``, commits a fully collapsed clean block into KV cache.
+        """
+        logits, _, caches = self.forward_block_with_hidden(
+            block_tokens,
+            start_pos=start_pos,
+            kv_caches=kv_caches,
+            update_cache=update_cache,
+        )
+        return logits, caches

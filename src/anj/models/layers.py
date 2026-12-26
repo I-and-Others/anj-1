@@ -203,7 +203,7 @@ class MultiHeadAttention(nn.Module):
         self.head_dim = cfg.d_model // cfg.n_heads
         self.dropout = cfg.dropout
 
-        if cfg.use_complex_phase:
+        if cfg.use_complex_phase or cfg.use_complex_attn:
             self.q_proj: nn.Module = ComplexLinear(cfg.d_model, cfg.d_model)
             self.k_proj: nn.Module = ComplexLinear(cfg.d_model, cfg.d_model)
             self.v_proj: nn.Module = ComplexLinear(cfg.d_model, cfg.d_model)

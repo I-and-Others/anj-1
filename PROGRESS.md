@@ -10,7 +10,8 @@
 | 2026-12-26 | Phase 4: Experimental Motors & Colab Runner | Done (4/4 1B Completed) | `927170f` | All 4×1B A100-40GB runs complete (`classic_ar`: `3.3257`, `block_mdlm`: `4.7708`, `tucker_3d`: `4.7808`, `quantum_phase`: `4.8031`); all 4 `best.pt` verified locally (`strict=True`) |
 | 2026-12-26 | Phase 5: Benchmarks, WFC 1B, SFT & Report | Done | `c8218a2` | Full `TR-Eval` (`belebele_tr`, `arc_tr`), pure zero-shot `HakemBench v1.0` (`n=4,275`, 0% training), 1B WFC demos, `ANJ-1-Instruct` SFT, charts + `reports/final_report.md` |
 | 2026-12-26 | Phase 5B: 10-Model Comparison vs `ufakzeka-1` (182.5M) | Done | `9f40f5e` | Measured `ufakzeka-1-base`/`ufakzeka-1` + 4×`ANJ-1-Instruct v2` (30K SFT) on identical harness; generated `reports/vs_ufakzeka.png` |
-| 2026-12-26 | Phase 5C: Docs, Interactive HTML, Roadmap & Grants | Done | pending | EOS-stopped `ask_all.py` (`1a5a069`), polished `reports/anj1_interactive.html` (`c594d66`), `docs/ROADMAP.md` (`ANJ-1.1` → `ANJ-2`), `docs/COMPUTE_GRANTS.md`, upgraded `README.md` with Buy Me a Coffee & collapsible tables |
+| 2026-12-26 | Phase 5C: Docs, Interactive HTML, Roadmap & Grants | Done | `f0b78b3` | EOS-stopped `ask_all.py`, interactive visualizer, `docs/ROADMAP.md`, `docs/COMPUTE_GRANTS.md`, `CITATION.cff`, upgraded `README.md` |
+| 2026-12-26 | ANJ-1.1 Prep: `attn_complex`, DDP, Probes, WFC Verifier & Kaggle Runner | Code & Local Tests Done | pending | `attn_complex` (`50,149,888` params), DDP/wall-clock resume trainer, zero-shot `HakemBench` probes, `WFCVerifierHead`, `04_kaggle_anj1_1.ipynb`; `pytest` 42/42 |
 | 2026-12-25 | Phase 5: SFT & External Eval Prep | Code & Tests Done | pending | `sft.py` (assistant-only masking + `DecisionHeadModel`), read-only `HakemBenchAdapter` (Brier/ECE) & `TREvalAdapter`, updated open-science `README.md`; `pytest` 32/32 |
 
 ## Environment Verification (`scripts/check_env.py`)
@@ -129,3 +130,16 @@
 
 ## Next Step
 - Publish weights + model cards to Hugging Face (`i-and-others`), run HakemBench probe robustness sets (permutation/paraphrase), and plan `ANJ-2` (150M–250M scale with winning diffusion + optional attention-only complex-phase hybrid).
+
+## ANJ-1.1 Local Verification (`attn_complex`, Probes, WFC Verifier, Kaggle Runner)
+- **Model parity:** `configs/model_attn_complex.yaml` (`n_layers=14, d_ff=1600`, `use_complex_attn=true`, real `SwiGLU` FFN) = `50,149,888` params (`+1,024` / `+0.002%` vs `block_mdlm` `50,148,864`).
+- **Trainer DDP & resume:** Added `torchrun` DDP support (`DistributedSampler`, `no_sync()`, rank-0 saves), `--seed`, `--max-wall-seconds`, `rng_cpu`/`scaler_state`/`elapsed_total_s`, and `segment_tok_per_sec` in `summary.json`.
+- **Tests:** `.venv/Scripts/python.exe -m pytest -q`: **`42 passed in 6.29s`** (32 existing + 10 ANJ-1.1 tests covering parity, leakage, KV/hidden parity, 50-step overfit, DDP batch sizing, verifier roundtrip/solver, probe metrics, and notebook JSON/AST).
+- **RTX 5060 Ti benchmark (`bs=16, seq_len=512`):**
+  - `block_mdlm`: `20,575 tok/s` (`BF16`), `21,111 tok/s` (`FP16`), VRAM `7.72 GB`.
+  - `attn_complex`: `17,021 tok/s` (`BF16`), VRAM `9.15 GB` (`0.827x` baseline throughput vs `quantum_phase` `~6.7k tok/s`). *(FP16 variance observed locally: `17,576` vs `5,928 tok/s`; Kaggle micro-benchmark measures real T4x2 FP16 throughput.)*
+- **Smoke tests (temp logs cleaned):**
+  - `train.py --resume` (`attn_complex`, `seed=42`): `step 3 (val_loss=9.1405) -> step 6 (val_loss=8.9739)`, `completed=true`.
+  - `scripts/run_hakembench_probes.py` (`block_mdlm_1b`, 16/probe, zero-shot): verified option-order sensitivity on `permutations` (`flip=100.00%`), `paraphrase` (`noul_ece=0.0656`, `temp_cv=0.0116`, `flip_vs_base=0.00%`), `slots` (`flip_vs_base=6.25%`).
+  - `scripts/train_wfc_verifier.py` (`block_mdlm_1b`): 256-block run beat fixed `conf<0.08` at matched backtrack budget (`flagged=0.1839`: `prec 0.9387 vs 0.9057`, `f1 0.3820 vs 0.3685`, `auroc 0.7939 vs 0.7706`); `--eval-mc --max-mc-items 6` (`Belebele-TR`/`ARC-TR`) verified end-to-end (`exit 0`). *(Smaller 128-block smoke had lower verifier AUROC `0.7534 vs 0.7838`; Kaggle uses `4096/1024` blocks, `15` epochs.)*
+- **Kaggle runner:** `notebooks/04_kaggle_anj1_1.ipynb` ready for `GPU T4 x2` (`FP16 + DDP`, `anj1-turkish-shards`, auto-skip/resume, wall-clock guard, optional private HF backup, `/kaggle/working/anj1_1_summary.json` + `anj1_1_comparison.md`).

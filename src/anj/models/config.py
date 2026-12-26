@@ -30,8 +30,9 @@ class ModelConfig:
     min_mask_ratio: float = 0.05
     max_mask_ratio: float = 1.0
     loss_weighting: str = "uniform"  # "uniform" | "inv_t"
-    # Feature flags for Phase 4 experimental layers
+    # Feature flags for experimental layers
     use_complex_phase: bool = False
+    use_complex_attn: bool = False
     use_tucker_3d: bool = False
     tucker_rank: int = 128
 

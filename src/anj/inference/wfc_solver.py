@@ -9,6 +9,9 @@ import torch
 import torch.nn.functional as F
 
 
+from .verifier import WFCVerifierHead, extract_verifier_features
+
+
 class BlockScoringModel(Protocol):
     """Minimal protocol implemented by BlockMDLMModel (and mock test doubles)."""
 
@@ -25,12 +28,13 @@ class BlockScoringModel(Protocol):
 
 @dataclass
 class WFCConfig:
-    strategy: str = "wfc_backtrack"  # "random" | "wfc_entropy" | "wfc_backtrack"
+    strategy: str = "wfc_backtrack"  # "random" | "wfc_entropy" | "wfc_backtrack" | "wfc_verifier"
     tokens_per_step: int = 1
     temperature: float = 0.85
     top_k: int = 40
     repetition_penalty: float = 1.0
     backtrack_threshold: float = 0.08
+    verifier_threshold: float = 0.5
     max_backtracks_per_block: int = 16
     max_steps_per_block: int = 128
     seed: int = 42
@@ -91,8 +95,9 @@ def _sample_token(
 class WFCSolver:
     """Block-wise WFC decoder supporting random, entropy-ordered, and backtracking modes."""
 
-    def __init__(self, model: BlockScoringModel) -> None:
+    def __init__(self, model: BlockScoringModel, verifier: WFCVerifierHead | None = None) -> None:
         self.model = model
+        self.verifier = verifier
         self.mask_token_id = int(getattr(model.cfg, "mask_token_id", 3))
         self.block_size = int(getattr(model.cfg, "block_size", 32))
 
@@ -108,8 +113,10 @@ class WFCSolver:
         device: torch.device | None = None,
     ) -> tuple[list[int], list | None, list[SolveStep], int]:
         """Iteratively unmask a single block of length ``block_size`` and commit it to KV cache."""
-        if cfg.strategy not in ("random", "wfc_entropy", "wfc_backtrack"):
+        if cfg.strategy not in ("random", "wfc_entropy", "wfc_backtrack", "wfc_verifier"):
             raise ValueError(f"Unknown strategy: {cfg.strategy}")
+        if cfg.strategy == "wfc_verifier" and self.verifier is None:
+            raise ValueError("strategy='wfc_verifier' requires passing a WFCVerifierHead to WFCSolver")
 
         dev = device
         if dev is None:
@@ -164,21 +171,45 @@ class WFCSolver:
 
             backtracked_now: list[int] = []
             if (
-                cfg.strategy == "wfc_backtrack"
+                cfg.strategy in ("wfc_backtrack", "wfc_verifier")
                 and backtracks_used < cfg.max_backtracks_per_block
                 and previously_collapsed
             ):
-                # Re-evaluate confidence of previously collapsed tokens under the updated block.
-                re_logits, _ = self.model.forward_block(
-                    blk, start_pos=start_pos, kv_caches=kv_caches, update_cache=False
-                )
-                re_probs = F.softmax(re_logits[0].float(), dim=-1)
-                for pos in previously_collapsed:
-                    if backtracks_used >= cfg.max_backtracks_per_block:
-                        break
-                    tok_id = int(blk[0, pos].item())
-                    conf = float(re_probs[pos, tok_id].item())
-                    if conf < cfg.backtrack_threshold:
+                if cfg.strategy == "wfc_backtrack":
+                    # Re-evaluate confidence of previously collapsed tokens under the updated block.
+                    re_logits, _ = self.model.forward_block(
+                        blk, start_pos=start_pos, kv_caches=kv_caches, update_cache=False
+                    )
+                    re_probs = F.softmax(re_logits[0].float(), dim=-1)
+                    for pos in previously_collapsed:
+                        if backtracks_used >= cfg.max_backtracks_per_block:
+                            break
+                        tok_id = int(blk[0, pos].item())
+                        conf = float(re_probs[pos, tok_id].item())
+                        if conf < cfg.backtrack_threshold:
+                            blk[0, pos] = self.mask_token_id
+                            is_masked[pos] = True
+                            backtracked_now.append(pos)
+                            backtracks_used += 1
+                else:
+                    assert self.verifier is not None
+                    re_logits, re_hidden, _ = self.model.forward_block_with_hidden(  # type: ignore[attr-defined]
+                        blk, start_pos=start_pos, kv_caches=kv_caches, update_cache=False
+                    )
+                    feats = extract_verifier_features(
+                        re_hidden, re_logits, blk, is_masked=is_masked.unsqueeze(0), context_tokens=history_tokens
+                    )
+                    err_probs = torch.sigmoid(self.verifier(feats)[0]).tolist()
+                    # Prioritize highest predicted error probabilities within backtrack budget.
+                    candidates = [
+                        (float(err_probs[pos]), pos)
+                        for pos in previously_collapsed
+                        if float(err_probs[pos]) >= cfg.verifier_threshold
+                    ]
+                    candidates.sort(key=lambda item: item[0], reverse=True)
+                    for _, pos in candidates:
+                        if backtracks_used >= cfg.max_backtracks_per_block:
+                            break
                         blk[0, pos] = self.mask_token_id
                         is_masked[pos] = True
                         backtracked_now.append(pos)
