@@ -8,7 +8,8 @@
 | 2026-12-25 | Phase 2: Baseline 50M Models (`classic_ar` & `block_mdlm`) | Done (`block_mdlm` 200M PoC) | `a57825b` | Exact param parity `50,148,864` each; `pytest` 15/15; `block_mdlm_poc_200m` finished (exit 0, 2h49m, `val_loss=5.2557`, `val_ppl=191.66`, readable Turkish verified) |
 | 2026-12-25 | Phase 3: WFC + Backtracking Inference Engine | Done | `4af9022` | `wfc_solver.py`, `visualizer.py` (Rich + HTML), `demo_wfc.py`, `test_wfc.py`; `pytest` 20/20; live benchmark shows backtracking fires (2–16/64 tok) and `wfc_backtrack_rp` raises unique ratio to `0.75–0.84` |
 | 2026-12-26 | Phase 4: Experimental Motors & Colab Runner | Done (4/4 1B Completed) | `927170f` | All 4×1B A100-40GB runs complete (`classic_ar`: `3.3257`, `block_mdlm`: `4.7708`, `tucker_3d`: `4.7808`, `quantum_phase`: `4.8031`); all 4 `best.pt` verified locally (`strict=True`) |
-| 2026-12-26 | Phase 5: Benchmarks, WFC 1B, SFT & Report | Done | pending | Full `TR-Eval` (`belebele_tr`, `arc_tr`), pure zero-shot `HakemBench v1.0` (`n=4,275`, 0% training), 1B WFC demos, `ANJ-1-Instruct` SFT (AR + MDLM), charts + `reports/final_report.md` |
+| 2026-12-26 | Phase 5: Benchmarks, WFC 1B, SFT & Report | Done | `c8218a2` | Full `TR-Eval` (`belebele_tr`, `arc_tr`), pure zero-shot `HakemBench v1.0` (`n=4,275`, 0% training), 1B WFC demos, `ANJ-1-Instruct` SFT, charts + `reports/final_report.md` |
+| 2026-12-26 | Phase 5B: 10-Model Comparison vs `ufakzeka-1` (182.5M) | Done | pending | Measured `ufakzeka-1-base`/`ufakzeka-1` + 4×`ANJ-1-Instruct v2` (30K SFT) on identical harness; generated `reports/vs_ufakzeka.png` |
 | 2026-12-25 | Phase 5: SFT & External Eval Prep | Code & Tests Done | pending | `sft.py` (assistant-only masking + `DecisionHeadModel`), read-only `HakemBenchAdapter` (Brier/ECE) & `TREvalAdapter`, updated open-science `README.md`; `pytest` 32/32 |
 
 ## Environment Verification (`scripts/check_env.py`)

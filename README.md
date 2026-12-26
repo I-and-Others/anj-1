@@ -51,6 +51,23 @@ Audited with [`scripts/audit_decontamination.py`](scripts/audit_decontamination.
 | `tucker_3d_1b` | `29.11%` | **`22.95%`** | `33.43%` | **`0.5173`** | `0.1411` | `49.38%` |
 | `quantum_phase_1b` | `28.89%` | `22.35%` | `36.28%` | `0.5177` | **`0.1364`** | **`61.88%`** |
 
+## Head-to-Head vs. `ufakai/ufakzeka-1` (`182.5M`, 3.64× Larger)
+
+![ANJ-1 vs ufakzeka-1](reports/vs_ufakzeka.png)
+
+| Regime | Model | Params | `Belebele-TR` `acc_norm` | `ARC-TR` `acc_norm` | `HakemBench` Overall | `HB noul` Brier↓ | `HB noul` ECE↓ | `HB choice` Acc |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Base | `ufakzeka-1-base` | `182.5M` | `29.67%` | `22.78%` | **`38.74%`** | `0.5978` | `0.2190` | `37.19%` |
+| Base | `classic_ar_1b` | `50.1M` | `26.89%` | `21.25%` | `38.71%` | `0.6151` | `0.2008` | `12.50%` |
+| Base | `block_mdlm_1b` | `50.1M` | **`30.56%`** | `22.10%` | `34.11%` | `0.5237` | `0.1478` | `50.31%` |
+| Base | `tucker_3d_1b` | `50.4M` | `29.11%` | **`22.95%`** | `33.43%` | **`0.5173`** | `0.1411` | `49.38%` |
+| Base | `quantum_phase_1b` | `50.2M` | `28.89%` | `22.35%` | `36.28%` | `0.5177` | **`0.1364`** | **`61.88%`** |
+| Instruct | `ufakzeka-1` | `182.5M` | **`29.78%`** | `20.48%` | `38.46%` | `0.6236` | `0.1999` | `24.69%` |
+| Instruct | `classic_ar_1b` (SFT v2) | `50.1M` | `27.44%` | `19.88%` | **`38.62%`** | `0.6353` | `0.2425` | `12.19%` |
+| Instruct | `block_mdlm_1b` (SFT v2) | `50.1M` | `29.33%` | `22.10%` | `33.38%` | `0.5582` | `0.1860` | `39.69%` |
+| Instruct | `tucker_3d_1b` (SFT v2) | `50.4M` | `27.33%` | **`23.29%`** | `35.93%` | `0.5558` | `0.1771` | **`57.50%`** |
+| Instruct | `quantum_phase_1b` (SFT v2) | `50.2M` | `27.78%` | `21.42%` | `36.09%` | **`0.5313`** | **`0.1564`** | `53.75%` |
+
 ## Reproduce (Local or Colab)
 
 ```bash

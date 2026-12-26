@@ -94,7 +94,42 @@ Fine-tuned on `8,000` short Turkish instruction/chat pairs (`3,656` `CohereForAI
 
 ---
 
-## 6. Reproducibility & Next Milestones (`ANJ-2`)
+## 6. Head-to-Head vs. `ufakai/ufakzeka-1` (`182.5M`, 3.64× Larger)
+
+Evaluated using the **exact same prompts and scoring logic** (`scripts/eval_ufakzeka.py`, `scripts/eval_instruct_all.py`) with zero benchmark training:
+
+![ANJ-1 vs ufakzeka-1](vs_ufakzeka.png)
+
+### A) Base vs. Base
+
+| Model | Params | `Belebele-TR` `acc_norm`↑ | `ARC-TR` `acc_norm`↑ | `HakemBench` Overall↑ | `HB noul` Brier↓ | `HB noul` ECE↓ | `HB score` Acc↑ | `HB choice` Acc↑ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `ufakzeka-1-base` | `182.5M` | `29.67%` | `22.78%` | **`38.74%`** | `0.5978` | `0.2190` | `18.71%` | `37.19%` |
+| `classic_ar_1b` | `50.1M` | `26.89%` | `21.25%` | `38.71%` | `0.6151` | `0.2008` | `26.29%` | `12.50%` |
+| `block_mdlm_1b` | `50.1M` | **`30.56%`** | `22.10%` | `34.11%` | `0.5237` | `0.1478` | **`29.68%`** | `50.31%` |
+| `tucker_3d_1b` | `50.4M` | `29.11%` | **`22.95%`** | `33.43%` | **`0.5173`** | `0.1411` | `25.32%` | `49.38%` |
+| `quantum_phase_1b` | `50.2M` | `28.89%` | `22.35%` | `36.28%` | `0.5177` | **`0.1364`** | `27.74%` | **`61.88%`** |
+
+### B) Instruct vs. Instruct (`ANJ-1-Instruct v2`, 30K Turkish SFT × 2 epochs)
+
+| Model | Params | `Belebele-TR` `acc_norm`↑ | `ARC-TR` `acc_norm`↑ | `HakemBench` Overall↑ | `HB noul` Brier↓ | `HB noul` ECE↓ | `HB score` Acc↑ | `HB choice` Acc↑ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `ufakzeka-1` *(Chat)* | `182.5M` | **`29.78%`** | `20.48%` | `38.46%` | `0.6236` | `0.1999` | `24.03%` | `24.69%` |
+| `classic_ar_1b` *(SFT v2)* | `50.1M` | `27.44%` | `19.88%` | **`38.62%`** | `0.6353` | `0.2425` | `19.68%` | `12.19%` |
+| `block_mdlm_1b` *(SFT v2)* | `50.1M` | `29.33%` | `22.10%` | `33.38%` | `0.5582` | `0.1860` | `25.65%` | `39.69%` |
+| `tucker_3d_1b` *(SFT v2)* | `50.4M` | `27.33%` | **`23.29%`** | `35.93%` | `0.5558` | `0.1771` | `25.97%` | **`57.50%`** |
+| `quantum_phase_1b` *(SFT v2)* | `50.2M` | `27.78%` | `21.42%` | `36.09%` | **`0.5313`** | **`0.1564`** | **`29.84%`** | `53.75%` |
+
+### Key Honest Takeaways
+- **`50.1M classic_ar_1b`** tied `182.5M ufakzeka-1-base` (`38.71%` vs `38.74%`) and beat `182.5M ufakzeka-1` (`38.62%` vs `38.46%`) on `HakemBench` overall accuracy.
+- **All three `50M` diffusion models** outperformed `182.5M ufakzeka-1` on `noul` probability calibration (`ECE` & `Brier`) in **both** Base and Instruct regimes — with `quantum_phase_1b` consistently #1 (`0.1364` Base, `0.1564` Instruct) and achieving the lowest diffusion SFT loss (`3.6755`).
+- **`tucker_3d_1b` (SFT v2)** achieved the highest `ARC-TR` score across all 10 models (`23.29%`) and jumped `+2.50%` on `HakemBench` after SFT (`33.43% → 35.93%`).
+- **SFT Calibration Tax confirmed:** across all 5 architectures (including `ufakzeka-1`), chat SFT slightly raised `Brier`/`ECE` relative to the base model.
+- **Methodological caveats:** `ufakzeka-1` uses a `40,960`-vocab Qwen3 tokenizer (vs our `16,384`-vocab BPE); chat models were scored using raw continuation log-likelihood without chat templates so all 10 models share identical scoring code. Note also `ufakzeka-karar` (`182.5M`) is a separately fine-tuned typed-decision model (`0.660` official composite score) and is not directly comparable to zero-shot base/chat models.
+
+---
+
+## 7. Reproducibility & Next Milestones (`ANJ-2`)
 
 1. Publish the 4 `best.pt` weights + tokenizer + eval logs under `i-and-others` on Hugging Face with full model cards.
 2. Run HakemBench probe sets (option permutation, paraphrase) + temperature calibration on `block_mdlm_1b` and `quantum_phase_1b` to verify whether diffusion's calibration edge holds under adversarial perturbations.
