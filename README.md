@@ -5,6 +5,7 @@
 ![Data: 1B Turkish](https://img.shields.io/badge/corpus-1B%20Turkish%20tokens-B45309)
 ![Leakage: 0.000%](https://img.shields.io/badge/benchmark%20leakage-0%20%2F%209%2C030%20(0%25)-16A34A)
 ![Tests: 32 passed](https://img.shields.io/badge/pytest-32%20passed-6D28D9)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20Research-FFDD00?logo=buymeacoffee&logoColor=000000)](https://buymeacoffee.com/iandothers)
 
 **Organization:** I&Others  
 **Hugging Face Namespace:** `i-and-others`  
@@ -100,8 +101,13 @@ Full plan: **[`docs/ROADMAP.md`](docs/ROADMAP.md)**
 
 I&Others is an independent, self-funded open-science effort — every experiment, negative result, and evaluation harness is released openly. If you want to help fund GPU compute for **`ANJ-1.1`** (3-seed calibration verification) and **`ANJ-2`** (`150M–250M` scaling):
 
-- **Buy Me a Coffee:** `https://buymeacoffee.com/YOUR_HANDLE` *(replace with your Buy Me a Coffee handle)*
 - **Compute Grants / Research Collaboration:** See ready-to-send templates in [`docs/COMPUTE_GRANTS.md`](docs/COMPUTE_GRANTS.md).
+
+<p align="left">
+  <a href="https://buymeacoffee.com/iandothers" target="_blank">
+    <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="52" width="217" />
+  </a>
+</p>
 
 ---
 
