@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ANJ-1 — Mimari ve Deney Görselleştirici | I&amp;Others</title>
+<title>ANJ-1 — Architecture &amp; Experiment Visualizer | I&amp;Others</title>
 <style>
   :root {
     --canvas: #F1F5F9;
@@ -47,7 +47,7 @@
 
   /* Top Navigation */
   header {
-    background: rgba(255, 255, 255, 0.92);
+    background: rgba(255, 255, 255, 0.94);
     backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--line-soft);
     position: sticky;
@@ -59,7 +59,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    padding: 13px 0;
+    padding: 12px 0;
     flex-wrap: wrap;
   }
   .brand {
@@ -70,6 +70,7 @@
     align-items: center;
     gap: 10px;
     color: var(--ink);
+    text-decoration: none;
   }
   .brand-squares {
     display: grid;
@@ -77,7 +78,14 @@
     gap: 2px;
   }
   .brand-squares i { display: block; width: 6px; height: 6px; border-radius: 1.5px; }
-  nav { display: flex; gap: 20px; flex-wrap: wrap; }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  nav { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
   nav a {
     color: var(--muted);
     text-decoration: none;
@@ -92,7 +100,34 @@
     border-bottom-color: var(--mdlm);
   }
 
-  main { padding: 40px 0 80px; }
+  .lang-switch {
+    display: inline-flex;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 2px;
+    background: var(--surface-sub);
+    gap: 2px;
+  }
+  .lang-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .lang-btn:hover { background: #E2E8F0; color: var(--ink); transform: none; }
+  .lang-btn.active {
+    background: var(--ink);
+    color: #FFFFFF;
+  }
+  .lang-btn.active:hover { background: #1E293B; color: #FFFFFF; }
+
+  main { padding: 40px 0 72px; }
 
   /* Hero */
   .hero {
@@ -110,7 +145,7 @@
     line-height: 1.1;
     letter-spacing: -0.03em;
     margin: 0 0 14px;
-    max-width: 19ch;
+    max-width: 20ch;
   }
   h2 {
     font-size: 25px;
@@ -201,7 +236,7 @@
   }
   button:hover { background: #E9EFF6; border-color: #94A3B8; }
   button:active { transform: translateY(1px); }
-  button:focus-visible { outline: 2px solid var(--mdlm); outline-offset: 2px; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--mdlm); outline-offset: 2px; }
   button.primary { background: var(--ink); color: #FFFFFF; border-color: var(--ink); }
   button.primary:hover { background: #1E293B; }
   button.active { background: var(--mdlm); color: #FFFFFF; border-color: var(--mdlm); }
@@ -265,6 +300,7 @@
     padding: 3px 8px;
     border-radius: 5px;
     color: #FFFFFF;
+    white-space: nowrap;
   }
   .b-ar { background: var(--ar); }
   .b-mdlm { background: var(--mdlm); }
@@ -532,6 +568,12 @@
   }
   .quote-card.bad { border-left: 3.5px solid #94A3B8; }
   .quote-card.good { border-left: 3.5px solid var(--mdlm); }
+  .quote-lang {
+    display: block;
+    font-size: 11.5px;
+    color: var(--subtle);
+    margin-top: 4px;
+  }
   .stat-row {
     display: flex;
     gap: 10px;
@@ -577,11 +619,148 @@
     vertical-align: middle;
   }
 
+  /* Roadmap Sequence */
+  .roadmap-track {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    align-items: stretch;
+  }
+  @media (max-width: 920px) {
+    .roadmap-track { grid-template-columns: 1fr; }
+  }
+  .stage-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top-width: 4px;
+    border-radius: 8px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .stage-card.done { border-top-color: var(--mdlm); }
+  .stage-card.next { border-top-color: var(--ar); }
+  .stage-card.future { border-top-color: var(--subtle); }
+  .stage-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .stage-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: #FFFFFF;
+    flex-shrink: 0;
+  }
+  .done .stage-num { background: var(--mdlm); }
+  .next .stage-num { background: var(--ar); }
+  .future .stage-num { background: var(--subtle); }
+  .stage-head-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .stage-status {
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .done .stage-status { background: var(--mdlm-soft); color: #115E59; }
+  .next .stage-status { background: var(--ar-soft); color: #1E3A8A; }
+  .future .stage-status { background: #E2E8F0; color: var(--muted); }
+  .stage-meta {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--subtle);
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .stage-list {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 13.5px;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .stage-list strong { color: var(--ink); }
+  .stage-criterion {
+    margin-top: auto;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: var(--surface-sub);
+    border: 1px solid var(--line-soft);
+    font-size: 12.5px;
+    color: var(--ink);
+  }
+
+  .links-strip {
+    margin-top: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 16px 18px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .links-strip .links-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-right: 6px;
+  }
+  .link-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    background: var(--surface-sub);
+    border: 1px solid var(--line);
+    padding: 6px 12px;
+    border-radius: 6px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .link-pill:hover { background: #E9EFF6; border-color: #94A3B8; }
+  .link-pill.support {
+    margin-left: auto;
+    background: #FFDD00;
+    border-color: #EAB308;
+    color: #0F172A;
+  }
+  .link-pill.support:hover { background: #FACC15; }
+  @media (max-width: 720px) {
+    .link-pill.support { margin-left: 0; }
+    .pill-readout { margin-left: 0; }
+  }
+
   footer {
     border-top: 1px solid var(--line);
     padding: 24px 0 40px;
     color: var(--subtle);
     font-size: 12.5px;
+  }
+  footer a { color: var(--muted); }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition-duration: 0.01ms !important; }
   }
 </style>
 </head>
@@ -589,77 +768,79 @@
 
 <header>
   <div class="wrap nav-inner">
-    <div class="brand">
+    <a class="brand" href="#top">
       <span class="brand-squares" aria-hidden="true">
         <i style="background:var(--ar)"></i>
         <i style="background:var(--mdlm)"></i>
         <i style="background:var(--tucker)"></i>
         <i style="background:var(--phase)"></i>
       </span>
-      <span>ANJ-1 · I&amp;Others</span>
+      <span>ANJ-1 | I&amp;Others</span>
+    </a>
+    <div class="header-right">
+      <nav aria-label="Primary navigation">
+        <a href="#uretim" data-i18n="nav.sim"></a>
+        <a href="#maskeler" data-i18n="nav.masks"></a>
+        <a href="#deneysel" data-i18n="nav.motors"></a>
+        <a href="#sonuclar" data-i18n="nav.results"></a>
+        <a href="#roadmap" data-i18n="nav.roadmap"></a>
+      </nav>
+      <div class="lang-switch" role="group" aria-label="Language switcher">
+        <button type="button" id="langEn" class="lang-btn active" aria-pressed="true">EN</button>
+        <button type="button" id="langTr" class="lang-btn" aria-pressed="false">TR</button>
+      </div>
     </div>
-    <nav>
-      <a href="#uretim">Üretim Simülatörü</a>
-      <a href="#maskeler">Dikkat Maskeleri</a>
-      <a href="#deneysel">Deneysel Motorlar</a>
-      <a href="#sonuclar">Sonuçlar</a>
-    </nav>
   </div>
 </header>
 
-<main class="wrap">
+<main id="top" class="wrap">
   <section class="hero-sec">
     <div class="hero">
       <div>
-        <h1>Klasik Transformer ve Blok Difüzyon Arasındaki Fark</h1>
-        <p class="lead">
-          ANJ-1, aynı <strong>50M parametre</strong> ve <strong>1B sızıntısız Türkçe token</strong> bütçesiyle dört
-          mimarinin kontrollü karşılaştırmasıdır. Soldaki klasik model metni soldan sağa tek yönde üretir;
-          sağdaki blok difüzyon modeli bloğun tamamını aynı anda görür, en emin olduğu boşlukları önce çözer ve
-          çelişki yakalarsa geri alıp düzeltir.
-        </p>
+        <h1 data-i18n="hero.title"></h1>
+        <p class="lead" data-i18n-html="hero.lead"></p>
       </div>
       <div class="kpi-grid">
-        <div class="kpi"><strong>50,1M</strong><span>Eşit parametre bütçesi</span></div>
-        <div class="kpi"><strong>999,8M</strong><span>Türkçe token (60/25/15)</span></div>
-        <div class="kpi"><strong>0 / 9.030</strong><span>Benchmark sızıntısı</span></div>
-        <div class="kpi"><strong>10 Model</strong><span>182,5M referansla kıyas</span></div>
+        <div class="kpi"><strong id="kpi1Val"></strong><span data-i18n="hero.kpi1"></span></div>
+        <div class="kpi"><strong id="kpi2Val"></strong><span data-i18n="hero.kpi2"></span></div>
+        <div class="kpi"><strong id="kpi3Val"></strong><span data-i18n="hero.kpi3"></span></div>
+        <div class="kpi"><strong id="kpi4Val"></strong><span data-i18n="hero.kpi4"></span></div>
       </div>
     </div>
   </section>
 
   <section id="uretim">
     <div class="section-head">
-      <h2>Canlı Üretim Simülatörü</h2>
-      <p class="lead">İki mekanizmayı adım adım izle: erken hata kalıcı mı oluyor, yoksa çift yönlü bağlamla onarılıyor mu?</p>
+      <h2 data-i18n="sim.title"></h2>
+      <p class="lead" data-i18n="sim.lead"></p>
     </div>
 
     <div class="plate">
       <div class="controls">
-        <button class="primary" id="btnPlay" type="button">Oynat</button>
-        <button id="btnStep" type="button">1 Adım İlerle</button>
-        <button id="btnReset" type="button">Başa Sar</button>
-        <span class="pill-readout" id="stepReadout">Adım 0 / 7</span>
+        <button class="primary" id="btnPlay" type="button"></button>
+        <button id="btnStep" type="button"></button>
+        <button id="btnReset" type="button"></button>
+        <span class="pill-readout" id="stepReadout"></span>
       </div>
       <div class="progress-track"><div class="progress-fill" id="simProgress"></div></div>
 
       <div class="sim-grid">
         <div class="sim-pane">
           <div class="pane-head">
-            <h3>Standart Nedensel Üretim</h3>
+            <h3 data-i18n="sim.arTitle"></h3>
             <span class="badge b-ar">classic_ar</span>
           </div>
           <div class="token-row" id="arRow"></div>
-          <div class="sim-caption" id="arCaption">Başlamak için Oynat veya 1 Adım İlerle'ye tıkla.</div>
+          <div class="sim-caption" id="arCaption"></div>
         </div>
 
         <div class="sim-pane">
           <div class="pane-head">
-            <h3>Blok Difüzyon + WFC Backtracking</h3>
+            <h3 data-i18n="sim.wfcTitle"></h3>
             <span class="badge b-mdlm">block_mdlm</span>
           </div>
           <div class="token-row" id="wfcRow"></div>
-          <div class="sim-caption" id="wfcCaption">Boş kareler (▢) çözülmemiş maskelerdir; alt çizgi belirsizliği (entropi) gösterir.</div>
+          <div class="sim-caption" id="wfcCaption"></div>
         </div>
       </div>
     </div>
@@ -667,37 +848,35 @@
 
   <section id="maskeler">
     <div class="section-head">
-      <h2>Dikkat Maskesi Röntgeni</h2>
-      <p class="lead">Herhangi bir karenin üzerine gel veya tıkla: hangi token'ın nereyi görebildiğini ve KV-cache uyumunu incele.</p>
+      <h2 data-i18n="masks.title"></h2>
+      <p class="lead" data-i18n="masks.lead"></p>
     </div>
 
     <div class="plate">
       <div class="mask-grid">
         <div>
-          <h3>Classic AR — Nedensel Maske (8×8)</h3>
+          <h3 data-i18n="masks.arTitle"></h3>
           <div class="heat-wrap">
             <div class="heat" id="arMask" style="grid-template-columns: repeat(8, 1fr);"></div>
           </div>
           <div class="legend">
-            <span><i class="swatch c-ar-on"></i>İzinli (geçmiş)</span>
-            <span><i class="swatch c-off"></i>Yasak (gelecek)</span>
+            <span><i class="swatch c-ar-on"></i><span data-i18n="masks.arAllowed"></span></span>
+            <span><i class="swatch c-off"></i><span data-i18n="masks.arBlocked"></span></span>
           </div>
         </div>
 
         <div>
-          <h3>Block MDLM — BD3LM Maskesi (2L×2L, blok=4)</h3>
+          <h3 data-i18n="masks.mdlmTitle"></h3>
           <div class="heat-wrap">
             <div class="heat" id="mdlmMask" style="grid-template-columns: repeat(16, 1fr);"></div>
           </div>
           <div class="legend">
-            <span><i class="swatch c-cc"></i>Temiz → Temiz</span>
-            <span><i class="swatch c-cn-block"></i>Temiz → Gürültülü (Yasak)</span>
-            <span><i class="swatch c-nc"></i>Gürültülü → Önceki Temiz</span>
-            <span><i class="swatch c-nn"></i>Blok İçi Çift Yönlü</span>
+            <span><i class="swatch c-cc"></i><span data-i18n="masks.cc"></span></span>
+            <span><i class="swatch c-cn-block"></i><span data-i18n="masks.cn"></span></span>
+            <span><i class="swatch c-nc"></i><span data-i18n="masks.nc"></span></span>
+            <span><i class="swatch c-nn"></i><span data-i18n="masks.nn"></span></span>
           </div>
-          <div class="quad-info" id="quadInfo">
-            Bir kareye dokun veya üzerine gel — o bağlantının izinli ya da yasak olma nedenini gör.
-          </div>
+          <div class="quad-info" id="quadInfo"></div>
         </div>
       </div>
     </div>
@@ -705,63 +884,52 @@
 
   <section id="deneysel">
     <div class="section-head">
-      <h2>Deneysel Motorlar: Tucker 3D ve Karmaşık Faz Girişimi</h2>
-      <p class="lead">Her iki mekanizma da aynı <code>50M ± 0,4%</code> parametre bütçesinde, blok difüzyonun içine tak-çıkar katman olarak eklendi.</p>
+      <h2 data-i18n="motors.title"></h2>
+      <p class="lead" data-i18n-html="motors.lead"></p>
     </div>
 
     <div class="dual-lab">
       <div class="plate">
         <div class="pane-head">
-          <h3>Tucker 3D Çekirdek Katmanı</h3>
+          <h3 data-i18n="motors.tuckerTitle"></h3>
           <span class="badge b-tucker">tucker_3d</span>
         </div>
         <canvas id="tuckerCanvas" width="500" height="255"></canvas>
         <div class="slider-row">
-          <label for="tuckerMix">3D Etkileşim Ağırlığı (α)</label>
+          <label for="tuckerMix" data-i18n="motors.tuckerSlider"></label>
           <input id="tuckerMix" type="range" min="0" max="100" value="65">
           <span class="val-chip" id="tuckerVal">0.65</span>
         </div>
-        <p class="note">
-          Tam 3 boyutlu tensör <code>512³ = 134M</code> parametre gerektirirdi. Tucker ayrışımı girişi iki düşük boyutlu
-          temsile (<code>r=64</code>) sıkıştırır, <code>G(64×64×64)</code> çekirdeğinde çarpımsal etkileştirir ve tekrar
-          <code>512</code> boyutuna döndürür.
-        </p>
+        <p class="note" data-i18n-html="motors.tuckerNote"></p>
       </div>
 
       <div class="plate">
         <div class="pane-head">
-          <h3>Karmaşık Sayılı Faz Girişimi</h3>
+          <h3 data-i18n="motors.phaseTitle"></h3>
           <span class="badge b-phase">quantum_phase</span>
         </div>
         <canvas id="phaseCanvas" width="500" height="255"></canvas>
         <div class="slider-row">
-          <label for="phaseSlider">Faz Farkı (Δφ)</label>
+          <label for="phaseSlider" data-i18n="motors.phaseSlider"></label>
           <input id="phaseSlider" type="range" min="0" max="360" value="35">
           <span class="val-chip" id="phaseVal">35°</span>
         </div>
-        <p class="note" id="phaseNote">
-          <strong>Yapıcı girişim:</strong> Fazlar hizalı olduğunda bileşenler birbirini güçlendirir; zıt fazda
-          (180°) sinyaller birbirini söndürür. <code>ComplexLinear</code> bu işlemi eşli <code>bf16</code> matrisleriyle
-          yapar.
-        </p>
+        <p class="note" id="phaseNote"></p>
       </div>
     </div>
   </section>
 
   <section id="sonuclar">
     <div class="section-head">
-      <h2>Doğrulanmış Deney Sonuçları</h2>
-      <p class="lead">
-        A100-40GB üzerinde eğitilen 4 adet 50M modelin hem kendi içindeki hem de 3,64× büyük <code>ufakzeka-1</code>
-        (182,5M) ile aynı test kodundaki sonuçları. Her kutunun sağ üstünde metriğin yönü belirtilir.
-      </p>
+      <h2 data-i18n="results.title"></h2>
+      <p class="lead" data-i18n-html="results.lead"></p>
     </div>
 
     <div class="plate">
       <div class="controls">
-        <button id="btnBase" class="active" type="button">Base vs. Base</button>
-        <button id="btnInst" type="button">Instruct vs. Instruct (30K SFT v2)</button>
-        <span class="pill-readout" id="regimeNote">Zero-shot · 0% HakemBench eğitimi</span>
+        <button id="btnBase" class="active" type="button"></button>
+        <button id="btnInst" type="button"></button>
+        <span class="pill-readout" id="regimeNote"></span>
       </div>
 
       <div class="metric-grid" id="metricGrid"></div>
@@ -770,180 +938,576 @@
         <table>
           <thead>
             <tr>
-              <th>Model (1B Token, A100-40GB)</th>
-              <th class="num">Parametre</th>
-              <th class="num">Süre</th>
-              <th class="num">Hız (↑ tok/s)</th>
-              <th class="num">VRAM (↓ GB)</th>
-              <th class="num">Val Loss (↓)</th>
-              <th class="num">Val PPL (↓)</th>
+              <th data-i18n="table.model"></th>
+              <th class="num" data-i18n="table.params"></th>
+              <th class="num" data-i18n="table.time"></th>
+              <th class="num" data-i18n="table.speed"></th>
+              <th class="num" data-i18n="table.vram"></th>
+              <th class="num" data-i18n="table.valLoss"></th>
+              <th class="num" data-i18n="table.valPpl"></th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
-              <td><span class="dot" style="background:var(--ar)"></span>classic_ar_1b</td>
-              <td class="num">50.148.864</td>
-              <td class="num">64,8 dk</td>
-              <td class="num">257.291</td>
-              <td class="num">11,17</td>
-              <td class="num">3.3257</td>
-              <td class="num">27.83</td>
-            </tr>
-            <tr>
-              <td><span class="dot" style="background:var(--mdlm)"></span>block_mdlm_1b</td>
-              <td class="num">50.148.864</td>
-              <td class="num">140,0 dk</td>
-              <td class="num">119.054</td>
-              <td class="num">9,85</td>
-              <td class="num">4.7708</td>
-              <td class="num">118.05</td>
-            </tr>
-            <tr>
-              <td><span class="dot" style="background:var(--tucker)"></span>tucker_3d_1b</td>
-              <td class="num">50.362.701</td>
-              <td class="num">170,9 dk</td>
-              <td class="num">97.548</td>
-              <td class="num">13,31</td>
-              <td class="num">4.7808</td>
-              <td class="num">119.20</td>
-            </tr>
-            <tr>
-              <td><span class="dot" style="background:var(--phase)"></span>quantum_phase_1b</td>
-              <td class="num">50.172.288</td>
-              <td class="num">~5,5 sa*</td>
-              <td class="num">~50.787*</td>
-              <td class="num">10,69</td>
-              <td class="num">4.8031</td>
-              <td class="num">121.95</td>
-            </tr>
-          </tbody>
+          <tbody id="pretrainBody"></tbody>
         </table>
       </div>
-      <p class="note">
-        * <code>quantum_phase_1b</code> 18.000. adımdan resume edildiği için belirtilen hız yalnızca kesintisiz ikinci
-        oturumun gerçek sabit hızıdır.
-      </p>
+      <p class="note" data-i18n-html="table.footnote"></p>
 
-      <h3 style="margin-top:26px;">WFC + Backtracking Tekrar Kırma Karşılaştırması (block_mdlm_1b)</h3>
+      <h3 style="margin-top:26px;" data-i18n="wfcCompare.title"></h3>
       <div class="wfc-compare">
         <div class="quote-card bad">
-          <strong>Saf Entropi (backtrack kapalı, rp=1.0)</strong>
+          <strong data-i18n="wfcCompare.badTitle"></strong>
+          <span class="quote-lang" data-i18n="wfcCompare.rawNote"></span>
           <p style="margin:8px 0 0;color:var(--muted);">
             "Ankara'da bugün hava transferi yapılacağı ve yarın da dün hava transferi sağlanacağı bildirildi.
             Ankara'da Ankara'da bugün hava transferi yapılacağı..."
           </p>
           <div class="stat-row">
             <span class="stat-pill">bt = 0</span>
-            <span class="stat-pill">benzersizlik = 0.33</span>
-            <span class="stat-pill">bigram tekrarı = 0.56</span>
+            <span class="stat-pill" id="wfcBadUniq"></span>
+            <span class="stat-pill" id="wfcBadBirep"></span>
           </div>
         </div>
         <div class="quote-card good">
-          <strong>WFC + Backtracking (rp=1.15, eşik=0.08)</strong>
+          <strong data-i18n="wfcCompare.goodTitle"></strong>
+          <span class="quote-lang" data-i18n="wfcCompare.rawNote"></span>
           <p style="margin:8px 0 0;">
             "Ankara'da bugün hava transferi yapılacağı ve yarın da uçurumdan çıkış sağlanacağı bildirildi.
             Banajlar, Ankara'nın önemli hava hizmeti sağlayıcılarıdır. Valioğlu, Sincan'da..."
           </p>
           <div class="stat-row">
             <span class="stat-pill">bt = 19</span>
-            <span class="stat-pill">benzersizlik = 0.92</span>
-            <span class="stat-pill">bigram tekrarı = 0.00</span>
+            <span class="stat-pill" id="wfcGoodUniq"></span>
+            <span class="stat-pill" id="wfcGoodBirep"></span>
           </div>
         </div>
       </div>
     </div>
   </section>
+
+  <section id="roadmap">
+    <div class="section-head">
+      <h2 data-i18n="roadmap.title"></h2>
+      <p class="lead" data-i18n="roadmap.lead"></p>
+    </div>
+
+    <div class="roadmap-track">
+      <article class="stage-card done">
+        <div class="stage-top">
+          <div class="stage-head-left">
+            <span class="stage-num">1</span>
+            <h3>ANJ-1</h3>
+          </div>
+          <span class="stage-status" data-i18n="roadmap.s1.status"></span>
+        </div>
+        <div class="stage-meta" data-i18n="roadmap.s1.meta"></div>
+        <ul class="stage-list" data-i18n-html="roadmap.s1.items"></ul>
+        <div class="stage-criterion" data-i18n-html="roadmap.s1.signal"></div>
+      </article>
+
+      <article class="stage-card next">
+        <div class="stage-top">
+          <div class="stage-head-left">
+            <span class="stage-num">2</span>
+            <h3>ANJ-1.1</h3>
+          </div>
+          <span class="stage-status" data-i18n="roadmap.s2.status"></span>
+        </div>
+        <div class="stage-meta" data-i18n="roadmap.s2.meta"></div>
+        <ul class="stage-list" data-i18n-html="roadmap.s2.items"></ul>
+        <div class="stage-criterion" data-i18n-html="roadmap.s2.signal"></div>
+      </article>
+
+      <article class="stage-card future">
+        <div class="stage-top">
+          <div class="stage-head-left">
+            <span class="stage-num">3</span>
+            <h3>ANJ-2</h3>
+          </div>
+          <span class="stage-status" data-i18n="roadmap.s3.status"></span>
+        </div>
+        <div class="stage-meta" data-i18n="roadmap.s3.meta"></div>
+        <ul class="stage-list" data-i18n-html="roadmap.s3.items"></ul>
+        <div class="stage-criterion" data-i18n-html="roadmap.s3.signal"></div>
+      </article>
+    </div>
+
+    <div class="links-strip">
+      <span class="links-label" data-i18n="links.label"></span>
+      <a class="link-pill" href="https://github.com/I-and-Others/anj-1" target="_blank" rel="noopener">GitHub Repo</a>
+      <a class="link-pill" href="https://huggingface.co/i-and-others" target="_blank" rel="noopener">Hugging Face Models</a>
+      <a class="link-pill" href="https://github.com/I-and-Others/anj-1/blob/master/docs/ROADMAP.md" target="_blank" rel="noopener" data-i18n="links.roadmap"></a>
+      <a class="link-pill" href="https://github.com/I-and-Others/anj-1/blob/master/docs/COMPUTE_GRANTS.md" target="_blank" rel="noopener" data-i18n="links.grants"></a>
+      <a class="link-pill support" href="https://buymeacoffee.com/iandothers" target="_blank" rel="noopener" data-i18n="links.support"></a>
+    </div>
+  </section>
 </main>
 
 <footer>
-  <div class="wrap">
-    I&amp;Others · ANJ-1 Açık Bilim Araştırma Deposu · Lisans: MITNC-1.0 · Tüm sayılar doğrudan
-    <code>experiments/runs.jsonl</code> ve <code>logs/*.json</code> kayıtlarından alınmıştır.
-  </div>
+  <div class="wrap" data-i18n-html="footer.text"></div>
 </footer>
 
 <script>
-// 1. Live AR vs Block MDLM + WFC Backtracking Animation
-const prefixTokens = ["Türkiye'nin", "başkenti"];
-const arTimeline = [
-  { tokens: [], caption: "Başlamak için Oynat veya 1 Adım İlerle'ye tıkla." },
-  { tokens: ["Ankara'dır"], caption: "Adım 1: Yalnızca soldaki 2 kelimeye bakıp ilk token'ı seçer." },
-  { tokens: ["Ankara'dır", ","], caption: "Adım 2: Önceki token sabitlendi; geri dönemez." },
-  { tokens: ["Ankara'dır", ",", "ülkenin"], caption: "Adım 3: Soldan sağa tek yönde ilerler." },
-  { tokens: ["Ankara'dır", ",", "ülkenin", "ikinci"], caption: "Adım 4: Erken tahmin hatası ('ikinci' — aslında en büyük 2. şehir)." },
-  { tokens: ["Ankara'dır", ",", "ülkenin", "ikinci", "büyük"], caption: "Adım 5: Klasik AR geriye dönüp 'ikinci' kelimesini silemez." },
-  { tokens: ["Ankara'dır", ",", "ülkenin", "ikinci", "büyük", "şehridir."], caption: "Adım 6: Hata cümle sonuna kadar taşındı." },
-  { tokens: ["Ankara'dır", ",", "ülkenin", "ikinci", "büyük", "şehridir."], caption: "Özet: Hızlıdır ancak çelişkiyi yerinde onaramaz." },
-];
+const I18N = {
+  en: {
+    pageTitle: "ANJ-1 — Architecture & Experiment Visualizer | I&Others",
+    nav: {
+      sim: "Simulation",
+      masks: "Attention Masks",
+      motors: "Experimental Layers",
+      results: "Results",
+      roadmap: "Roadmap",
+    },
+    hero: {
+      title: "Classic Transformer vs. Block Diffusion",
+      lead: "ANJ-1 is a controlled comparison of four from-scratch architectures under the same <strong>50M parameter</strong> and <strong>1B decontaminated Turkish token</strong> budget. On the left, a classic causal model writes strictly left-to-right; on the right, a block diffusion model sees the entire active block at once, resolves its highest-confidence slots first, and backtracks if new context exposes a contradiction.",
+      kpi1Val: "50.1M",
+      kpi1: "Matched parameter budget",
+      kpi2Val: "999.8M",
+      kpi2: "Turkish tokens (60/25/15)",
+      kpi3Val: "0 / 9,030",
+      kpi3: "Benchmark leakage hits",
+      kpi4Val: "10 Models",
+      kpi4: "Compared vs. 182.5M ref",
+    },
+    sim: {
+      title: "Live Generation Simulator",
+      lead: "Watch both decoding mechanisms step by step: does an early slip stay locked in, or get repaired by bidirectional context?",
+      play: "Play",
+      pause: "Pause",
+      step: "Step Forward",
+      reset: "Reset",
+      stepFmt: (s, m) => `Step ${s} / ${m}`,
+      arTitle: "Standard Causal Decoding",
+      wfcTitle: "Block Diffusion + WFC Backtracking",
+      prefix: ["The capital", "of Turkey"],
+      arTimeline: [
+        { tokens: [], caption: "Click Play or Step Forward to start." },
+        { tokens: ["is Ankara"], caption: "Step 1: Looks only at the two tokens on the left." },
+        { tokens: ["is Ankara", ","], caption: "Step 2: Previous tokens are frozen; no revision allowed." },
+        { tokens: ["is Ankara", ",", "the country's"], caption: "Step 3: Advances strictly left to right." },
+        { tokens: ["is Ankara", ",", "the country's", "largest"], caption: "Step 4: Early slip ('largest' — Istanbul is actually larger than Ankara)." },
+        { tokens: ["is Ankara", ",", "the country's", "largest", "city"], caption: "Step 5: Causal AR cannot go back and replace 'largest'." },
+        { tokens: ["is Ankara", ",", "the country's", "largest", "city", "."], caption: "Step 6: The error carries all the way to the end of the sentence." },
+        { tokens: ["is Ankara", ",", "the country's", "largest", "city", "."], caption: "Summary: Fast throughput, but early mistakes cannot be undone in place." },
+      ],
+      wfcTimeline: [
+        {
+          toks: ["▢", "▢", "▢", "▢", "▢", "▢"],
+          cls: ["mask", "mask", "mask", "mask", "mask", "mask"],
+          ent: [0.35, 0.78, 0.65, 0.85, 0.72, 0.30],
+          caption: "All six slots start masked. The solver picks the lowest-uncertainty slot (▢).",
+        },
+        {
+          toks: ["▢", "▢", "▢", "▢", "▢", "."],
+          cls: ["mask", "mask", "mask", "mask", "mask", "wfc-new"],
+          ent: [0.22, 0.70, 0.60, 0.82, 0.55, 0],
+          caption: "Out-of-order collapse: the ending period '.' had the highest confidence, so it locked first.",
+        },
+        {
+          toks: ["is Ankara", "▢", "▢", "▢", "▢", "."],
+          cls: ["wfc-new", "mask", "mask", "mask", "mask", "wfc-done"],
+          ent: [0, 0.42, 0.58, 0.74, 0.48, 0],
+          caption: "Seeing both the prompt and the closing '.', 'is Ankara' fills in cleanly.",
+        },
+        {
+          toks: ["is Ankara", ",", "▢", "largest", "▢", "."],
+          cls: ["wfc-done", "wfc-new", "mask", "wfc-new", "mask", "wfc-done"],
+          ent: [0, 0, 0.35, 0, 0.40, 0],
+          caption: "Two more slots collapse; 'largest' is tentatively placed before neighboring slots finish.",
+        },
+        {
+          toks: ["is Ankara", ",", "the country's", "largest", "city", "."],
+          cls: ["wfc-done", "wfc-done", "wfc-new", "wfc-done", "wfc-new", "wfc-done"],
+          ent: [0, 0, 0, 0.92, 0, 0],
+          caption: "Once 'the country's' and 'city' lock in, confidence in 'largest' drops below the threshold.",
+        },
+        {
+          toks: ["is Ankara", ",", "the country's", "▢", "city", "."],
+          cls: ["wfc-done", "wfc-done", "wfc-done", "wfc-bt", "wfc-done", "wfc-done"],
+          ent: [0, 0, 0, 0.25, 0, 0],
+          caption: "Backtrack triggered: the contradicting slot is re-masked in amber for revision.",
+        },
+        {
+          toks: ["is Ankara", ",", "the country's", "2nd largest", "city", "."],
+          cls: ["wfc-done", "wfc-done", "wfc-done", "wfc-new", "wfc-done", "wfc-done"],
+          ent: [0, 0, 0, 0, 0, 0],
+          caption: "Bidirectional context resolves the right phrase — the slip is repaired in place.",
+        },
+        {
+          toks: ["is Ankara", ",", "the country's", "2nd largest", "city", "."],
+          cls: ["wfc-done", "wfc-done", "wfc-done", "wfc-done", "wfc-done", "wfc-done"],
+          ent: [0, 0, 0, 0, 0, 0],
+          caption: "Summary: Intra-block bidirectional attention + confidence backtracking enables self-correction.",
+        },
+      ],
+    },
+    masks: {
+      title: "Attention Mask X-Ray",
+      lead: "Hover or click any cell to inspect which tokens can attend to each other and how KV-cache stays exact.",
+      arTitle: "Classic AR — Causal Mask (8×8)",
+      arAllowed: "Allowed (past)",
+      arBlocked: "Blocked (future)",
+      arTipAllow: (r, c) => `Token ${r} -> Token ${c}: Allowed (past)`,
+      arTipBlock: (r, c) => `Token ${r} -> Token ${c}: Blocked (future)`,
+      mdlmTitle: "Block MDLM — BD3LM Mask (2L×2L, block=4)",
+      cc: "Clean -> Clean",
+      cn: "Clean -> Noisy (Blocked)",
+      nc: "Noisy -> Prior Clean",
+      nn: "Intra-Block Bidirectional",
+      defaultInfo: "Hover or tap a cell to see why that attention connection is allowed or blocked.",
+      msgCCAllow: (rb, cb) => `Clean Block ${rb} -> Clean Block ${cb}: Allowed. Past clean blocks stay cached in KV-cache.`,
+      msgCCBlock: (rb, cb) => `Clean Block ${rb} -> Future Clean Block ${cb}: Blocked (inter-block causality).`,
+      msgCNBlock: () => "Clean -> Noisy: Blocked. Prevents target leakage into clean representations.",
+      msgNCAllow: (rb, cb) => `Noisy Block ${rb} -> Prior Clean Block ${cb}: Allowed. Matches inference KV-cache exactly.`,
+      msgNCBlock: (rb, cb) => `Noisy Block ${rb} -> Own/Future Clean Block ${cb}: Blocked (leakage guard).`,
+      msgNNAllow: (rb) => `Noisy Block ${rb} <-> Noisy Block ${rb}: Bidirectional. WFC and backtracking operate here.`,
+      msgNNBlock: (rb, cb) => `Noisy Block ${rb} -> Other Noisy Block ${cb}: Blocked (block isolation).`,
+    },
+    motors: {
+      title: "Experimental Layers: Tucker 3D & Complex Phase",
+      lead: "Both mechanisms plug straight into block diffusion while holding the total budget at <code>50M ± 0.4%</code> parameters.",
+      tuckerTitle: "Tucker 3D Core FFN",
+      tuckerSlider: "3D Interaction Weight (α)",
+      tuckerOut: "Output",
+      tuckerNote: "A dense 3D tensor would take <code>512³ = 134M</code> parameters. Tucker decomposition compresses input into two low-rank factors (<code>r=64</code>), multiplies them through a compact core <code>G(64×64×64)</code>, and projects back to <code>512</code>.",
+      phaseTitle: "Complex Phase Interference",
+      phaseSlider: "Phase Offset (Δφ)",
+      phaseAmp: (v) => `Sum amplitude = ${v}`,
+      phasePhasor: "Phasor (R + i·I)",
+      phaseConstructive: "<strong>Constructive interference:</strong> Aligned phases amplify the signal (<code>ComplexLinear</code> + <code>modReLU</code> lets coherent features pass).",
+      phaseDestructive: "<strong>Destructive interference:</strong> Opposed phases cancel out, suppressing noise or contradicting features.",
+      phasePartial: "<strong>Partial interference:</strong> Shifting the phase angle re-weights both magnitude and orientation of activations.",
+    },
+    results: {
+      title: "Verified Experiment Results",
+      lead: "Head-to-head metrics from four <code>50M</code> models trained on <code>A100-40GB</code> vs. 3.64× larger <code>ufakzeka-1</code> (182.5M) using the exact same evaluation harness. Metric direction is noted in each card.",
+      btnBase: "Base vs. Base",
+      btnInst: "Instruct vs. Instruct (30K SFT v2)",
+      baseNote: "Zero-shot | 0% HakemBench training",
+      instNote: "30K Turkish SFT v2 vs. ufakzeka-1 (182.5M)",
+      randTip: (v) => `Random chance (${v}%)`,
+      specs: [
+        { key: "bele", title: "Belebele-TR Reading (n=900)", dir: "Higher is better", max: 35, ref: 25, fmt: v => `${v.toFixed(2)}%` },
+        { key: "arc", title: "ARC-TR Science (n=1,172)", dir: "Higher is better", max: 28, ref: 25, fmt: v => `${v.toFixed(2)}%` },
+        { key: "hb", title: "HakemBench v1.0 Overall (n=4,275)", dir: "Higher is better", max: 45, ref: null, fmt: v => `${v.toFixed(2)}%` },
+        { key: "ece", title: "HakemBench Noul ECE", dir: "Lower is better", max: 0.28, ref: null, fmt: v => v.toFixed(3) },
+      ],
+    },
+    table: {
+      model: "Model (1B Tokens, A100-40GB)",
+      params: "Params",
+      time: "Wall Time",
+      speed: "Speed (tok/s ↑)",
+      vram: "VRAM (GB ↓)",
+      valLoss: "Val Loss (↓)",
+      valPpl: "Val PPL (↓)",
+      rows: [
+        { name: "classic_ar_1b", color: "var(--ar)", params: "50,148,864", time: "64.8m", speed: "257,291", vram: "11.17", loss: "3.3257", ppl: "27.83" },
+        { name: "block_mdlm_1b", color: "var(--mdlm)", params: "50,148,864", time: "140.0m", speed: "119,054", vram: "9.85", loss: "4.7708", ppl: "118.05" },
+        { name: "tucker_3d_1b", color: "var(--tucker)", params: "50,362,701", time: "170.9m", speed: "97,548", vram: "13.31", loss: "4.7808", ppl: "119.20" },
+        { name: "quantum_phase_1b", color: "var(--phase)", params: "50,172,288", time: "~5.5h*", speed: "~50,787*", vram: "10.69", loss: "4.8031", ppl: "121.95" },
+      ],
+      footnote: "* <code>quantum_phase_1b</code> resumed at step 18,000; the reported speed reflects true steady-state throughput from the uninterrupted second session.",
+    },
+    wfcCompare: {
+      title: "WFC + Backtracking Repetition Control (block_mdlm_1b)",
+      badTitle: "Pure Entropy (backtrack off, rp=1.0)",
+      goodTitle: "WFC + Backtracking (rp=1.15, threshold=0.08)",
+      rawNote: "Verbatim Turkish output from logs/phase5_generation_1b.json",
+      badUniq: "unique = 0.33",
+      badBirep: "bigram rep = 0.56",
+      goodUniq: "unique = 0.92",
+      goodBirep: "bigram rep = 0.00",
+    },
+    roadmap: {
+      title: "Research Roadmap: ANJ-1 to ANJ-2",
+      lead: "Follow verified signals across matched budgets, seeds, and scales — report negative and positive findings equally transparently.",
+      s1: {
+        status: "Completed",
+        meta: "50M params | 1B Turkish tokens | A100-40GB",
+        items: "<li><strong>Clean corpus:</strong> 0 / 9,030 (0.000%) exact 16-token benchmark leakage; 16K Turkish BPE tokenizer.</li><li><strong>4-way pre-training:</strong> classic_ar, block_mdlm, tucker_3d, and quantum_phase under matched budgets.</li><li><strong>WFC + Backtracking:</strong> Cut bigram repetition from 0.56 to 0.00 on block_mdlm_1b without retraining.</li><li><strong>10-model evaluation:</strong> Zero-shot TR-Eval &amp; HakemBench v1.0 vs. 182.5M ufakzeka-1.</li>",
+        signal: "<strong>Signals found:</strong> Diffusion models beat classic_ar &amp; 182.5M ufakzeka-1 on noul ECE (0.136–0.148 vs. 0.201–0.219); block_mdlm_1b topped Belebele-TR (30.56% vs. 29.67%).",
+      },
+      s2: {
+        status: "Next",
+        meta: "50M scale | 3 seeds | Isolating 2 signals",
+        items: "<li><strong>Attention-only ComplexLinear:</strong> Keep fast real SwiGLU FFN and move paired bf16 complex projections into Q, K, V, O (~100k+ tok/s target).</li><li><strong>Robustness protocol:</strong> 3 seeds (42, 123, 777) + HakemBench permutation, paraphrase, and slot probes.</li><li><strong>Learned WFC verifier head:</strong> Replace the fixed 0.08 threshold with a per-token head trained on self-consistency errors.</li>",
+        signal: "<strong>Exit criterion:</strong> Lower ECE/Brier across all 3 seeds at &lt;= 1.15× baseline time, plus fewer wasted re-masking steps.",
+      },
+      s3: {
+        status: "Future",
+        meta: "150M–250M params | 3B–5B+ Turkish tokens",
+        items: "<li><strong>Architecture scaling:</strong> Launches only once ANJ-1.1 picks the winning variant.</li><li><strong>Over-trained regime:</strong> Move past 20 tok/param for sharper factual recall and Turkish fluency.</li><li><strong>Native dialogue SFT:</strong> Non-translated multi-turn Turkish chat data, calibrated abstention, and clean &lt;|eos|&gt; stopping.</li><li><strong>AR -> Diffusion test:</strong> Optional adaptation run on ufakzeka-1-base (182.5M) vs. from-scratch training.</li>",
+        signal: "<strong>Goal:</strong> Test whether calibrated block diffusion scales competitively against larger autoregressive models.",
+      },
+    },
+    links: {
+      label: "Open-Science Links:",
+      roadmap: "Full Roadmap (MD)",
+      grants: "Compute Grants",
+      support: "Support on Buy Me a Coffee",
+    },
+    footer: {
+      text: "I&amp;Others | ANJ-1 Open-Science Research Repository | License: <a href=\"https://github.com/I-and-Others/anj-1/blob/master/LICENSE\" target=\"_blank\" rel=\"noopener\">MITNC-1.0</a> | Every number is sourced directly from <code>experiments/runs.jsonl</code> and <code>logs/*.json</code>.",
+    },
+  },
+  tr: {
+    pageTitle: "ANJ-1 — Mimari ve Deney Görselleştirici | I&Others",
+    nav: {
+      sim: "Üretim Simülatörü",
+      masks: "Dikkat Maskeleri",
+      motors: "Deneysel Motorlar",
+      results: "Sonuçlar",
+      roadmap: "Yol Haritası",
+    },
+    hero: {
+      title: "Klasik Transformer ve Blok Difüzyon Arasındaki Fark",
+      lead: "ANJ-1, aynı <strong>50M parametre</strong> ve <strong>1B sızıntısız Türkçe token</strong> bütçesiyle dört mimarinin kontrollü karşılaştırmasıdır. Soldaki klasik model metni soldan sağa tek yönde üretir; sağdaki blok difüzyon modeli bloğun tamamını aynı anda görür, en emin olduğu boşlukları önce çözer ve çelişki yakalarsa geri alıp düzeltir.",
+      kpi1Val: "50,1M",
+      kpi1: "Eşit parametre bütçesi",
+      kpi2Val: "999,8M",
+      kpi2: "Türkçe token (60/25/15)",
+      kpi3Val: "0 / 9.030",
+      kpi3: "Benchmark sızıntısı",
+      kpi4Val: "10 Model",
+      kpi4: "182,5M referansla kıyas",
+    },
+    sim: {
+      title: "Canlı Üretim Simülatörü",
+      lead: "İki mekanizmayı adım adım izle: erken hata kalıcı mı oluyor, yoksa çift yönlü bağlamla onarılıyor mu?",
+      play: "Oynat",
+      pause: "Duraklat",
+      step: "1 Adım İlerle",
+      reset: "Başa Sar",
+      stepFmt: (s, m) => `Adım ${s} / ${m}`,
+      arTitle: "Standart Nedensel Üretim",
+      wfcTitle: "Blok Difüzyon + WFC Backtracking",
+      prefix: ["Türkiye'nin", "başkenti"],
+      arTimeline: [
+        { tokens: [], caption: "Başlamak için Oynat veya 1 Adım İlerle'ye tıkla." },
+        { tokens: ["Ankara'dır"], caption: "Adım 1: Yalnızca soldaki 2 kelimeye bakıp ilk token'ı seçer." },
+        { tokens: ["Ankara'dır", ","], caption: "Adım 2: Önceki token sabitlendi; geri dönemez." },
+        { tokens: ["Ankara'dır", ",", "ülkenin"], caption: "Adım 3: Soldan sağa tek yönde ilerler." },
+        { tokens: ["Ankara'dır", ",", "ülkenin", "en büyük"], caption: "Adım 4: Erken tahmin hatası ('en büyük' — en büyük şehir İstanbul'dur)." },
+        { tokens: ["Ankara'dır", ",", "ülkenin", "en büyük", "şehridir"], caption: "Adım 5: Klasik AR geriye dönüp 'en büyük' ifadesini değiştiremez." },
+        { tokens: ["Ankara'dır", ",", "ülkenin", "en büyük", "şehridir", "."], caption: "Adım 6: Hata cümle sonuna kadar taşındı." },
+        { tokens: ["Ankara'dır", ",", "ülkenin", "en büyük", "şehridir", "."], caption: "Özet: Hızlıdır ancak erken hatayı yerinde onaramaz." },
+      ],
+      wfcTimeline: [
+        {
+          toks: ["▢", "▢", "▢", "▢", "▢", "▢"],
+          cls: ["mask", "mask", "mask", "mask", "mask", "mask"],
+          ent: [0.35, 0.78, 0.65, 0.85, 0.72, 0.30],
+          caption: "Altı boşluk aynı anda maskeli. Model en düşük belirsizlikteki kareyi (▢) seçer.",
+        },
+        {
+          toks: ["▢", "▢", "▢", "▢", "▢", "."],
+          cls: ["mask", "mask", "mask", "mask", "mask", "wfc-new"],
+          ent: [0.22, 0.70, 0.60, 0.82, 0.55, 0],
+          caption: "Sıradışı çöküş: En emin olunan nokta sondaki '.' olduğu için önce orası kilitlendi.",
+        },
+        {
+          toks: ["Ankara'dır", "▢", "▢", "▢", "▢", "."],
+          cls: ["wfc-new", "mask", "mask", "mask", "mask", "wfc-done"],
+          ent: [0, 0.42, 0.58, 0.74, 0.48, 0],
+          caption: "Hem baştaki bağlam hem sondaki '.' görülerek 'Ankara'dır' dolduruldu.",
+        },
+        {
+          toks: ["Ankara'dır", ";", "▢", "en büyük", "▢", "."],
+          cls: ["wfc-done", "wfc-new", "mask", "wfc-new", "mask", "wfc-done"],
+          ent: [0, 0, 0.35, 0, 0.40, 0],
+          caption: "İki pozisyon daha çöktü; 'en büyük' geçici olarak yerleşti ve çelişki üretebilir.",
+        },
+        {
+          toks: ["Ankara'dır", ";", "ülkenin", "en büyük", "şehridir", "."],
+          cls: ["wfc-done", "wfc-done", "wfc-new", "wfc-done", "wfc-new", "wfc-done"],
+          ent: [0, 0, 0, 0.92, 0, 0],
+          caption: "'ülkenin' ve 'şehridir' eklenince 'en büyük' token'ının güven olasılığı eşiğin altına düştü.",
+        },
+        {
+          toks: ["Ankara'dır", ";", "ülkenin", "▢", "şehridir", "."],
+          cls: ["wfc-done", "wfc-done", "wfc-done", "wfc-bt", "wfc-done", "wfc-done"],
+          ent: [0, 0, 0, 0.25, 0, 0],
+          caption: "Geri izleme (backtrack): Çelişkili konum kehribar renkle yeniden maskelendi.",
+        },
+        {
+          toks: ["Ankara'dır", ";", "ülkenin", "ikinci büyük", "şehridir", "."],
+          cls: ["wfc-done", "wfc-done", "wfc-done", "wfc-new", "wfc-done", "wfc-done"],
+          ent: [0, 0, 0, 0, 0, 0],
+          caption: "Çift yönlü bağlamla doğru ifade yeniden seçildi — hata yerinde onarıldı.",
+        },
+        {
+          toks: ["Ankara'dır", ";", "ülkenin", "ikinci büyük", "şehridir", "."],
+          cls: ["wfc-done", "wfc-done", "wfc-done", "wfc-done", "wfc-done", "wfc-done"],
+          ent: [0, 0, 0, 0, 0, 0],
+          caption: "Özet: Blok içi çift yönlü dikkat + güven tabanlı geri izleme = kendini düzelten çözüm.",
+        },
+      ],
+    },
+    masks: {
+      title: "Dikkat Maskesi Röntgeni",
+      lead: "Herhangi bir karenin üzerine gel veya tıkla: hangi token'ın nereyi görebildiğini ve KV-cache uyumunu incele.",
+      arTitle: "Classic AR — Nedensel Maske (8×8)",
+      arAllowed: "İzinli (geçmiş)",
+      arBlocked: "Yasak (gelecek)",
+      arTipAllow: (r, c) => `Token ${r} -> Token ${c}: İzinli (geçmiş)`,
+      arTipBlock: (r, c) => `Token ${r} -> Token ${c}: Yasak (gelecek)`,
+      mdlmTitle: "Block MDLM — BD3LM Maskesi (2L×2L, blok=4)",
+      cc: "Temiz -> Temiz",
+      cn: "Temiz -> Gürültülü (Yasak)",
+      nc: "Gürültülü -> Önceki Temiz",
+      nn: "Blok İçi Çift Yönlü",
+      defaultInfo: "Bir kareye dokun veya üzerine gel — o bağlantının izinli ya da yasak olma nedenini gör.",
+      msgCCAllow: (rb, cb) => `Temiz Blok ${rb} -> Temiz Blok ${cb}: İzinli. Önceki temiz bloklar KV-cache'te tutulur.`,
+      msgCCBlock: (rb, cb) => `Temiz Blok ${rb} -> Gelecek Temiz Blok ${cb}: Yasak (bloklar arası nedensellik).`,
+      msgCNBlock: () => "Temiz -> Gürültülü: Yasak. Hedef bilginin temiz temsile sızmasını engeller.",
+      msgNCAllow: (rb, cb) => `Gürültülü Blok ${rb} -> Önceki Temiz Blok ${cb}: İzinli. Çıkarımda KV-cache ile birebir aynıdır.`,
+      msgNCBlock: (rb, cb) => `Gürültülü Blok ${rb} -> Kendi/Gelecek Temiz Blok ${cb}: Yasak (sızıntı koruması).`,
+      msgNNAllow: (rb) => `Gürültülü Blok ${rb} <-> Gürültülü Blok ${rb}: Çift yönlü. WFC ve backtracking bu alanda çalışır.`,
+      msgNNBlock: (rb, cb) => `Gürültülü Blok ${rb} -> Diğer Gürültülü Blok ${cb}: Yasak (blok izolasyonu).`,
+    },
+    motors: {
+      title: "Deneysel Motorlar: Tucker 3D ve Karmaşık Faz Girişimi",
+      lead: "Her iki mekanizma da aynı <code>50M ± 0,4%</code> parametre bütçesinde, blok difüzyonun içine tak-çıkar katman olarak eklendi.",
+      tuckerTitle: "Tucker 3D Çekirdek Katmanı",
+      tuckerSlider: "3D Etkileşim Ağırlığı (α)",
+      tuckerOut: "Çıkış",
+      tuckerNote: "Tam 3 boyutlu tensör <code>512³ = 134M</code> parametre gerektirirdi. Tucker ayrışımı girişi iki düşük boyutlu temsile (<code>r=64</code>) sıkıştırır, <code>G(64×64×64)</code> çekirdeğinde çarpımsal etkileştirir ve tekrar <code>512</code> boyutuna döndürür.",
+      phaseTitle: "Karmaşık Sayılı Faz Girişimi",
+      phaseSlider: "Faz Farkı (Δφ)",
+      phaseAmp: (v) => `Toplam genlik = ${v}`,
+      phasePhasor: "Fazör (R + i·I)",
+      phaseConstructive: "<strong>Yapıcı girişim:</strong> Fazlar hizalı; dalgalar birbirini güçlendiriyor (<code>ComplexLinear</code> + <code>modReLU</code> sinyali geçiriyor).",
+      phaseDestructive: "<strong>Yıkıcı girişim:</strong> Fazlar zıt; sinyaller birbirini söndürerek gürültü veya çelişkiyi bastırıyor.",
+      phasePartial: "<strong>Kısmi girişim:</strong> Faz açısı değiştikçe sinyalin yalnızca büyüklüğü değil yönü de yeniden ağırlıklandırılıyor.",
+    },
+    results: {
+      title: "Doğrulanmış Deney Sonuçları",
+      lead: "A100-40GB üzerinde eğitilen 4 adet <code>50M</code> modelin hem kendi içindeki hem de 3,64× büyük <code>ufakzeka-1</code> (182,5M) ile aynı test kodundaki sonuçları. Her kutunun sağ üstünde metriğin yönü belirtilir.",
+      btnBase: "Base vs. Base",
+      btnInst: "Instruct vs. Instruct (30K SFT v2)",
+      baseNote: "Zero-shot | 0% HakemBench eğitimi",
+      instNote: "30K Türkçe SFT v2 vs. ufakzeka-1 (182,5M)",
+      randTip: (v) => `Rastgele taban (${v}%)`,
+      specs: [
+        { key: "bele", title: "Belebele-TR Okuma Anlama (n=900)", dir: "Yüksek iyi", max: 35, ref: 25, fmt: v => `${v.toFixed(2)}%` },
+        { key: "arc", title: "ARC-TR Fen Soruları (n=1.172)", dir: "Yüksek iyi", max: 28, ref: 25, fmt: v => `${v.toFixed(2)}%` },
+        { key: "hb", title: "HakemBench v1.0 Genel (n=4.275)", dir: "Yüksek iyi", max: 45, ref: null, fmt: v => `${v.toFixed(2)}%` },
+        { key: "ece", title: "HakemBench Noul ECE Hatası", dir: "Düşük iyi", max: 0.28, ref: null, fmt: v => v.toFixed(3) },
+      ],
+    },
+    table: {
+      model: "Model (1B Token, A100-40GB)",
+      params: "Parametre",
+      time: "Süre",
+      speed: "Hız (tok/s ↑)",
+      vram: "VRAM (GB ↓)",
+      valLoss: "Val Loss (↓)",
+      valPpl: "Val PPL (↓)",
+      rows: [
+        { name: "classic_ar_1b", color: "var(--ar)", params: "50.148.864", time: "64,8 dk", speed: "257.291", vram: "11,17", loss: "3.3257", ppl: "27.83" },
+        { name: "block_mdlm_1b", color: "var(--mdlm)", params: "50.148.864", time: "140,0 dk", speed: "119.054", vram: "9,85", loss: "4.7708", ppl: "118.05" },
+        { name: "tucker_3d_1b", color: "var(--tucker)", params: "50.362.701", time: "170,9 dk", speed: "97.548", vram: "13,31", loss: "4.7808", ppl: "119.20" },
+        { name: "quantum_phase_1b", color: "var(--phase)", params: "50.172.288", time: "~5,5 sa*", speed: "~50.787*", vram: "10,69", loss: "4.8031", ppl: "121.95" },
+      ],
+      footnote: "* <code>quantum_phase_1b</code> 18.000. adımdan resume edildiği için belirtilen hız yalnızca kesintisiz ikinci oturumun gerçek sabit hızıdır.",
+    },
+    wfcCompare: {
+      title: "WFC + Backtracking Tekrar Kırma Karşılaştırması (block_mdlm_1b)",
+      badTitle: "Saf Entropi (backtrack kapalı, rp=1.0)",
+      goodTitle: "WFC + Backtracking (rp=1.15, eşik=0.08)",
+      rawNote: "logs/phase5_generation_1b.json içinden birebir model çıktısı",
+      badUniq: "benzersizlik = 0.33",
+      badBirep: "bigram tekrarı = 0.56",
+      goodUniq: "benzersizlik = 0.92",
+      goodBirep: "bigram tekrarı = 0.00",
+    },
+    roadmap: {
+      title: "Araştırma Yol Haritası: ANJ-1'den ANJ-2'ye",
+      lead: "Eşit bütçe, çoklu seed ve ölçeklerde doğrulanmış nicel sinyalleri takip eder; hem pozitif hem negatif bulguları şeffaf biçimde raporlar.",
+      s1: {
+        status: "Tamamlandı",
+        meta: "50M parametre | 1B Türkçe token | A100-40GB",
+        items: "<li><strong>Temiz korpus:</strong> 0 / 9.030 (%0,000) birebir 16-token benchmark sızıntısı; 16K Türkçe BPE tokenizer.</li><li><strong>4'lü ön eğitim:</strong> Eşit bütçede classic_ar, block_mdlm, tucker_3d ve quantum_phase karşılaştırması.</li><li><strong>WFC + Backtracking:</strong> Yeniden eğitim olmadan block_mdlm_1b'de bigram tekrarını 0.56'dan 0.00'a düşürdü.</li><li><strong>10 model testi:</strong> Zero-shot TR-Eval ve HakemBench v1.0 ile 182,5M ufakzeka-1 kıyası.</li>",
+        signal: "<strong>Bulunan sinyaller:</strong> Difüzyon modelleri noul ECE kalibrasyonunda classic_ar ve 182,5M ufakzeka-1'i geçti (0.136–0.148 vs. 0.201–0.219); block_mdlm_1b Belebele-TR'de lider oldu (%30,56 vs. %29,67).",
+      },
+      s2: {
+        status: "Sıradaki",
+        meta: "50M ölçek | 3 seed | 2 sinyali izole etme",
+        items: "<li><strong>Yalnızca dikkatte ComplexLinear:</strong> Hızlı reel SwiGLU FFN korunur; eşli bf16 karmaşık matrisler yalnızca Q, K, V, O katmanlarına uygulanır (~100k+ tok/s hedefi).</li><li><strong>Sağlamlık protokolü:</strong> 3 bağımsız seed (42, 123, 777) + HakemBench permütasyon, paraphrase ve slot probe testleri.</li><li><strong>Öğrenilmiş WFC doğrulama başlığı:</strong> Sabit 0.08 eşiği yerine kendi tutarlılık hatalarıyla eğitilen token bazlı verifier head.</li>",
+        signal: "<strong>Başarı ölçütü:</strong> 3 seed'in tamamında ve probe setlerinde daha düşük ECE/Brier (&lt;= 1,15× temel süre) ve daha az boşa giden yeniden maskeleme adımı.",
+      },
+      s3: {
+        status: "Gelecek",
+        meta: "150M–250M parametre | 3B–5B+ Türkçe token",
+        items: "<li><strong>Mimari ölçekleme:</strong> Yalnızca ANJ-1.1 kazanan mimariyi belirledikten sonra başlatılır.</li><li><strong>Over-trained rejim:</strong> Daha keskin olgusal hafıza ve Türkçe akıcılık için 20 tok/param sınırının üzerine çıkılır.</li><li><strong>Doğal Türkçe SFT:</strong> Çeviri olmayan çok turlu sohbet verisi, kalibre edilmiş çekimserlik örnekleri ve temiz &lt;|eos|&gt; duruş hizalaması.</li><li><strong>AR -> Difüzyon adaptasyonu:</strong> İsteğe bağlı olarak ufakzeka-1-base (182,5M) üzerinde adaptasyon ile sıfırdan eğitimi karşılaştırma.</li>",
+        signal: "<strong>Hedef:</strong> Kalibre edilmiş blok difüzyonun daha büyük otoregresif modellerle ölçekte rekabetini ölçmek.",
+      },
+    },
+    links: {
+      label: "Açık Bilim Bağlantıları:",
+      roadmap: "Tam Yol Haritası (MD)",
+      grants: "Compute Destek Rehberi",
+      support: "Buy Me a Coffee ile Destekle",
+    },
+    footer: {
+      text: "I&amp;Others | ANJ-1 Açık Bilim Araştırma Deposu | Lisans: <a href=\"https://github.com/I-and-Others/anj-1/blob/master/LICENSE\" target=\"_blank\" rel=\"noopener\">MITNC-1.0</a> | Tüm sayılar doğrudan <code>experiments/runs.jsonl</code> ve <code>logs/*.json</code> kayıtlarından alınmıştır.",
+    },
+  },
+};
 
-const wfcTimeline = [
-  {
-    toks: ["▢", "▢", "▢", "▢", "▢", "▢"],
-    cls: ["mask", "mask", "mask", "mask", "mask", "mask"],
-    ent: [0.35, 0.78, 0.65, 0.85, 0.72, 0.30],
-    caption: "Altı boşluk aynı anda maskeli. Model en düşük belirsizlikteki kareyi (▢) seçer.",
-  },
-  {
-    toks: ["▢", "▢", "▢", "▢", "▢", "."],
-    cls: ["mask", "mask", "mask", "mask", "mask", "wfc-new"],
-    ent: [0.22, 0.70, 0.60, 0.82, 0.55, 0],
-    caption: "Sıradışı çöküş: En emin olunan nokta sondaki '.' olduğu için önce orası kilitlendi.",
-  },
-  {
-    toks: ["Ankara'dır", "▢", "▢", "▢", "▢", "."],
-    cls: ["wfc-new", "mask", "mask", "mask", "mask", "wfc-done"],
-    ent: [0, 0.42, 0.58, 0.74, 0.48, 0],
-    caption: "Hem baştaki bağlam hem sondaki '.' görülerek 'Ankara'dır' dolduruldu.",
-  },
-  {
-    toks: ["Ankara'dır", ";", "▢", "ikinci", "▢", "."],
-    cls: ["wfc-done", "wfc-new", "mask", "wfc-new", "mask", "wfc-done"],
-    ent: [0, 0, 0.35, 0, 0.40, 0],
-    caption: "İki pozisyon daha çöktü; 'ikinci' kelimesi yeni komşularla çelişebilir.",
-  },
-  {
-    toks: ["Ankara'dır", ";", "ülkenin", "ikinci", "şehridir", "."],
-    cls: ["wfc-done", "wfc-done", "wfc-new", "wfc-done", "wfc-new", "wfc-done"],
-    ent: [0, 0, 0, 0.92, 0, 0],
-    caption: "'ülkenin' ve 'şehridir' eklenince 'ikinci' token'ının güven olasılığı eşiğin altına düştü.",
-  },
-  {
-    toks: ["Ankara'dır", ";", "ülkenin", "▢", "şehridir", "."],
-    cls: ["wfc-done", "wfc-done", "wfc-done", "wfc-bt", "wfc-done", "wfc-done"],
-    ent: [0, 0, 0, 0.25, 0, 0],
-    caption: "Geri izleme (backtrack): Çelişkili konum sarı renkle yeniden maskelendi.",
-  },
-  {
-    toks: ["Ankara'dır", ";", "ülkenin", "en büyük", "şehridir", "."],
-    cls: ["wfc-done", "wfc-done", "wfc-done", "wfc-new", "wfc-done", "wfc-done"],
-    ent: [0, 0, 0, 0, 0, 0],
-    caption: "Çift yönlü bağlamla doğru kelime yeniden seçildi — hata yerinde onarıldı.",
-  },
-  {
-    toks: ["Ankara'dır", ";", "ülkenin", "en büyük", "şehridir", "."],
-    cls: ["wfc-done", "wfc-done", "wfc-done", "wfc-done", "wfc-done", "wfc-done"],
-    ent: [0, 0, 0, 0, 0, 0],
-    caption: "Özet: Blok içi çift yönlü dikkat + güven tabanlı geri izleme = kendini düzelten çözüm.",
-  },
-];
+const DATA = {
+  base: [
+    { name: "ufakzeka-1 (182.5M)", color: "#64748B", bele: 29.67, arc: 22.78, hb: 38.74, ece: 0.219 },
+    { name: "classic_ar (50.1M)", color: "#1D4ED8", bele: 26.89, arc: 21.25, hb: 38.71, ece: 0.201 },
+    { name: "block_mdlm (50.1M)", color: "#0F766E", bele: 30.56, arc: 22.10, hb: 34.11, ece: 0.148 },
+    { name: "tucker_3d (50.4M)", color: "#B45309", bele: 29.11, arc: 22.95, hb: 33.43, ece: 0.141 },
+    { name: "quantum_phase (50.2M)", color: "#6D28D9", bele: 28.89, arc: 22.35, hb: 36.28, ece: 0.136 },
+  ],
+  instruct: [
+    { name: "ufakzeka-1 (182.5M)", color: "#64748B", bele: 29.78, arc: 20.48, hb: 38.46, ece: 0.200 },
+    { name: "classic_ar (50.1M)", color: "#1D4ED8", bele: 27.44, arc: 19.88, hb: 38.62, ece: 0.243 },
+    { name: "block_mdlm (50.1M)", color: "#0F766E", bele: 29.33, arc: 22.10, hb: 33.38, ece: 0.186 },
+    { name: "tucker_3d (50.4M)", color: "#B45309", bele: 27.33, arc: 23.29, hb: 35.93, ece: 0.177 },
+    { name: "quantum_phase (50.2M)", color: "#6D28D9", bele: 27.78, arc: 21.42, hb: 36.09, ece: 0.156 },
+  ],
+};
 
+// State
+const urlLang = new URLSearchParams(window.location.search).get("lang");
+let savedLang = null;
+try { savedLang = localStorage.getItem("anj1_lang"); } catch (_) {}
+let currentLang = (urlLang === "tr" || urlLang === "en")
+  ? urlLang
+  : (savedLang === "tr" ? "tr" : "en");
 let simStep = 0;
 let playTimer = null;
+let currentMode = "base";
+let selectedMaskCell = null;
 
+function getByPath(obj, path) {
+  return path.split(".").reduce((acc, part) => acc && acc[part], obj);
+}
+
+// 1. Live Simulation
 function renderSim() {
-  const maxStep = arTimeline.length - 1;
-  document.getElementById("stepReadout").textContent = `Adım ${simStep} / ${maxStep}`;
+  const s = I18N[currentLang].sim;
+  const maxStep = s.arTimeline.length - 1;
+  document.getElementById("stepReadout").textContent = s.stepFmt(simStep, maxStep);
   document.getElementById("simProgress").style.width = `${(simStep / maxStep) * 100}%`;
+  document.getElementById("btnPlay").textContent = playTimer ? s.pause : s.play;
+  document.getElementById("btnStep").textContent = s.step;
+  document.getElementById("btnReset").textContent = s.reset;
 
   const arRow = document.getElementById("arRow");
   arRow.innerHTML = "";
-  prefixTokens.forEach(t => {
+  s.prefix.forEach(t => {
     const el = document.createElement("div");
     el.className = "tok prefix";
     el.textContent = t;
     arRow.appendChild(el);
   });
-  const arState = arTimeline[simStep];
+  const arState = s.arTimeline[simStep];
   arState.tokens.forEach((t, i) => {
     const el = document.createElement("div");
     el.className = "tok " + (i === arState.tokens.length - 1 && simStep <= 6 ? "ar-new" : "ar-done");
@@ -954,13 +1518,13 @@ function renderSim() {
 
   const wfcRow = document.getElementById("wfcRow");
   wfcRow.innerHTML = "";
-  prefixTokens.forEach(t => {
+  s.prefix.forEach(t => {
     const el = document.createElement("div");
     el.className = "tok prefix";
     el.textContent = t;
     wfcRow.appendChild(el);
   });
-  const wState = wfcTimeline[simStep];
+  const wState = s.wfcTimeline[simStep];
   wState.toks.forEach((t, i) => {
     const el = document.createElement("div");
     el.className = "tok " + wState.cls[i];
@@ -982,13 +1546,12 @@ function renderSim() {
 }
 
 document.getElementById("btnStep").addEventListener("click", () => {
-  simStep = (simStep + 1) % arTimeline.length;
+  simStep = (simStep + 1) % I18N[currentLang].sim.arTimeline.length;
   renderSim();
 });
 document.getElementById("btnReset").addEventListener("click", () => {
   clearInterval(playTimer);
   playTimer = null;
-  document.getElementById("btnPlay").textContent = "Oynat";
   simStep = 0;
   renderSim();
 });
@@ -996,73 +1559,77 @@ document.getElementById("btnPlay").addEventListener("click", () => {
   if (playTimer) {
     clearInterval(playTimer);
     playTimer = null;
-    document.getElementById("btnPlay").textContent = "Oynat";
+    renderSim();
     return;
   }
-  document.getElementById("btnPlay").textContent = "Duraklat";
   playTimer = setInterval(() => {
-    simStep = (simStep + 1) % arTimeline.length;
+    simStep = (simStep + 1) % I18N[currentLang].sim.arTimeline.length;
     renderSim();
   }, 1550);
+  renderSim();
 });
-renderSim();
 
 // 2. Attention Mask Heatmaps
-const arMaskEl = document.getElementById("arMask");
-for (let r = 0; r < 8; r++) {
-  for (let c = 0; c < 8; c++) {
-    const cell = document.createElement("div");
-    cell.className = "cell " + (c <= r ? "c-ar-on" : "c-off");
-    cell.title = c <= r
-      ? `Token ${r} → Token ${c}: İzinli (geçmiş)`
-      : `Token ${r} → Token ${c}: Yasak (gelecek)`;
-    arMaskEl.appendChild(cell);
+function getMaskMessage(r, c) {
+  const m = I18N[currentLang].masks;
+  const L = 8, B = 4;
+  const rNoisy = r >= L;
+  const cNoisy = c >= L;
+  const rBlk = Math.floor((r % L) / B);
+  const cBlk = Math.floor((c % L) / B);
+  if (!rNoisy && !cNoisy) {
+    return rBlk >= cBlk ? m.msgCCAllow(rBlk, cBlk) : m.msgCCBlock(rBlk, cBlk);
   }
+  if (!rNoisy && cNoisy) return m.msgCNBlock();
+  if (rNoisy && !cNoisy) {
+    return rBlk > cBlk ? m.msgNCAllow(rBlk, cBlk) : m.msgNCBlock(rBlk, cBlk);
+  }
+  return rBlk === cBlk ? m.msgNNAllow(rBlk) : m.msgNNBlock(rBlk, cBlk);
 }
 
-const mdlmMaskEl = document.getElementById("mdlmMask");
-const quadInfo = document.getElementById("quadInfo");
-const L = 8, B = 4;
-for (let r = 0; r < 2 * L; r++) {
-  for (let c = 0; c < 2 * L; c++) {
-    const rNoisy = r >= L;
-    const cNoisy = c >= L;
-    const rBlk = Math.floor((r % L) / B);
-    const cBlk = Math.floor((c % L) / B);
-    let cls = "c-off";
-    let msg = "";
-    if (!rNoisy && !cNoisy) {
-      if (rBlk >= cBlk) {
-        cls = "c-cc";
-        msg = `Temiz Blok ${rBlk} → Temiz Blok ${cBlk}: İzinli. Önceki temiz bloklar KV-cache'te tutulur.`;
-      } else {
-        msg = `Temiz Blok ${rBlk} → Gelecek Temiz Blok ${cBlk}: Yasak (bloklar arası nedensellik).`;
-      }
-    } else if (!rNoisy && cNoisy) {
-      cls = "c-cn-block";
-      msg = "Temiz → Gürültülü: Yasak. Hedef bilginin temiz temsile sızmasını engeller.";
-    } else if (rNoisy && !cNoisy) {
-      if (rBlk > cBlk) {
-        cls = "c-nc";
-        msg = `Gürültülü Blok ${rBlk} → Önceki Temiz Blok ${cBlk}: İzinli. Çıkarımda KV-cache ile birebir aynıdır.`;
-      } else {
-        msg = `Gürültülü Blok ${rBlk} → Kendi/Gelecek Temiz Blok ${cBlk}: Yasak (sızıntı koruması).`;
-      }
-    } else {
-      if (rBlk === cBlk) {
-        cls = "c-nn";
-        msg = `Gürültülü Blok ${rBlk} ↔ Gürültülü Blok ${cBlk}: Çift yönlü. WFC ve backtracking bu alanda çalışır.`;
-      } else {
-        msg = `Gürültülü Blok ${rBlk} → Diğer Gürültülü Blok ${cBlk}: Yasak (blok izolasyonu).`;
-      }
+function buildMasks() {
+  const m = I18N[currentLang].masks;
+  const arMaskEl = document.getElementById("arMask");
+  arMaskEl.innerHTML = "";
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const cell = document.createElement("div");
+      cell.className = "cell " + (c <= r ? "c-ar-on" : "c-off");
+      cell.title = c <= r ? m.arTipAllow(r, c) : m.arTipBlock(r, c);
+      arMaskEl.appendChild(cell);
     }
-    const cell = document.createElement("div");
-    cell.className = "cell " + cls;
-    const show = () => { quadInfo.textContent = msg; };
-    cell.addEventListener("mouseenter", show);
-    cell.addEventListener("click", show);
-    mdlmMaskEl.appendChild(cell);
   }
+
+  const mdlmMaskEl = document.getElementById("mdlmMask");
+  const quadInfo = document.getElementById("quadInfo");
+  mdlmMaskEl.innerHTML = "";
+  const L = 8, B = 4;
+  for (let r = 0; r < 2 * L; r++) {
+    for (let c = 0; c < 2 * L; c++) {
+      const rNoisy = r >= L;
+      const cNoisy = c >= L;
+      const rBlk = Math.floor((r % L) / B);
+      const cBlk = Math.floor((c % L) / B);
+      let cls = "c-off";
+      if (!rNoisy && !cNoisy && rBlk >= cBlk) cls = "c-cc";
+      else if (!rNoisy && cNoisy) cls = "c-cn-block";
+      else if (rNoisy && !cNoisy && rBlk > cBlk) cls = "c-nc";
+      else if (rNoisy && cNoisy && rBlk === cBlk) cls = "c-nn";
+
+      const cell = document.createElement("div");
+      cell.className = "cell " + cls;
+      const show = () => {
+        selectedMaskCell = [r, c];
+        quadInfo.textContent = getMaskMessage(r, c);
+      };
+      cell.addEventListener("mouseenter", show);
+      cell.addEventListener("click", show);
+      mdlmMaskEl.appendChild(cell);
+    }
+  }
+  quadInfo.textContent = selectedMaskCell
+    ? getMaskMessage(selectedMaskCell[0], selectedMaskCell[1])
+    : m.defaultInfo;
 }
 
 // 3. Tucker 3D Schematic Canvas
@@ -1072,6 +1639,7 @@ const tSlider = document.getElementById("tuckerMix");
 const tVal = document.getElementById("tuckerVal");
 
 function drawTucker() {
+  const mt = I18N[currentLang].motors;
   const g = Number(tSlider.value) / 100;
   tVal.textContent = g.toFixed(2);
   tCtx.clearRect(0, 0, 500, 255);
@@ -1120,37 +1688,36 @@ function drawTucker() {
   box(134, 135, 64, 34, "#FEF3C7", col, "a = Ax", "r=64");
   box(134, 183, 64, 34, "#FEF3C7", col, "b = Bx", "r=64");
 
-  const cx = 238, cy = 152, s = 44, d = 15;
+  const cx = 238, cy = 152, sz = 44, d = 15;
   tCtx.lineWidth = 1.6;
   tCtx.strokeStyle = "#92400E";
   tCtx.fillStyle = `rgba(245, 158, 11, ${(0.25 + g * 0.55).toFixed(2)})`;
-  tCtx.fillRect(cx, cy + d, s, s);
-  tCtx.strokeRect(cx, cy + d, s, s);
+  tCtx.fillRect(cx, cy + d, sz, sz);
+  tCtx.strokeRect(cx, cy + d, sz, sz);
   tCtx.beginPath();
   tCtx.moveTo(cx, cy + d);
   tCtx.lineTo(cx + d, cy);
-  tCtx.lineTo(cx + s + d, cy);
-  tCtx.lineTo(cx + s, cy + d);
+  tCtx.lineTo(cx + sz + d, cy);
+  tCtx.lineTo(cx + sz, cy + d);
   tCtx.closePath();
   tCtx.fillStyle = `rgba(251, 191, 36, ${(0.35 + g * 0.55).toFixed(2)})`;
   tCtx.fill(); tCtx.stroke();
   tCtx.beginPath();
-  tCtx.moveTo(cx + s, cy + d);
-  tCtx.lineTo(cx + s + d, cy);
-  tCtx.lineTo(cx + s + d, cy + s);
-  tCtx.lineTo(cx + s, cy + s + d);
+  tCtx.moveTo(cx + sz, cy + d);
+  tCtx.lineTo(cx + sz + d, cy);
+  tCtx.lineTo(cx + sz + d, cy + sz);
+  tCtx.lineTo(cx + sz, cy + sz + d);
   tCtx.closePath();
   tCtx.fillStyle = `rgba(217, 119, 6, ${(0.35 + g * 0.55).toFixed(2)})`;
   tCtx.fill(); tCtx.stroke();
   tCtx.fillStyle = "#0F172A";
   tCtx.font = "bold 11px Consolas, monospace";
-  tCtx.fillText("G(r³)", cx + s / 2, cy + d + s / 2 + 4);
+  tCtx.fillText("G(r³)", cx + sz / 2, cy + d + sz / 2 + 4);
 
-  box(338, 158, 58, 40, "#FEF3C7", col, "C", "→512");
-  box(410, 96, 70, 48, "#CCFBF1", "#0F766E", "Çıkış", "b + α·c");
+  box(338, 158, 58, 40, "#FEF3C7", col, "C", "-> 512");
+  box(410, 96, 70, 48, "#CCFBF1", "#0F766E", mt.tuckerOut, "b + α·c");
 }
 tSlider.addEventListener("input", drawTucker);
-drawTucker();
 
 // 4. Quantum Phase Wave Interference Canvas
 const pCanvas = document.getElementById("phaseCanvas");
@@ -1160,6 +1727,7 @@ const pVal = document.getElementById("phaseVal");
 const pNote = document.getElementById("phaseNote");
 
 function drawPhase() {
+  const mt = I18N[currentLang].motors;
   const deg = Number(pSlider.value);
   const rad = (deg * Math.PI) / 180;
   pVal.textContent = `${deg}°`;
@@ -1220,66 +1788,41 @@ function drawPhase() {
   pCtx.fillStyle = "#475569";
   pCtx.font = "12px Consolas, monospace";
   pCtx.textAlign = "center";
-  pCtx.fillText(`Toplam genlik = ${maxAmp.toFixed(2)}`, 173, 236);
-  pCtx.fillText("Fazör (R + i·I)", cx, 236);
+  pCtx.fillText(mt.phaseAmp(maxAmp.toFixed(2)), 173, 236);
+  pCtx.fillText(mt.phasePhasor, cx, 236);
 
   if (deg <= 60 || deg >= 300) {
-    pNote.innerHTML = "<strong>Yapıcı girişim:</strong> Fazlar hizalı; dalgalar birbirini güçlendiriyor (<code>ComplexLinear</code> + <code>modReLU</code> sinyali geçiriyor).";
+    pNote.innerHTML = mt.phaseConstructive;
   } else if (deg >= 140 && deg <= 220) {
-    pNote.innerHTML = "<strong>Yıkıcı girişim:</strong> Fazlar zıt; sinyaller birbirini söndürerek gürültü veya çelişkiyi bastırıyor.";
+    pNote.innerHTML = mt.phaseDestructive;
   } else {
-    pNote.innerHTML = "<strong>Kısmi girişim:</strong> Faz açısı değiştikçe sinyalin yalnızca büyüklüğü değil yönü de yeniden ağırlıklandırılıyor.";
+    pNote.innerHTML = mt.phasePartial;
   }
 }
 pSlider.addEventListener("input", drawPhase);
-drawPhase();
 
 // 5. Verified 10-Model Results Dashboard
-const DATA = {
-  base: {
-    note: "Zero-shot · 0% HakemBench eğitimi",
-    models: [
-      { name: "ufakzeka-1 (182.5M)", color: "#64748B", bele: 29.67, arc: 22.78, hb: 38.74, ece: 0.219 },
-      { name: "classic_ar (50.1M)", color: "#1D4ED8", bele: 26.89, arc: 21.25, hb: 38.71, ece: 0.201 },
-      { name: "block_mdlm (50.1M)", color: "#0F766E", bele: 30.56, arc: 22.10, hb: 34.11, ece: 0.148 },
-      { name: "tucker_3d (50.4M)", color: "#B45309", bele: 29.11, arc: 22.95, hb: 33.43, ece: 0.141 },
-      { name: "quantum_phase (50.2M)", color: "#6D28D9", bele: 28.89, arc: 22.35, hb: 36.28, ece: 0.136 },
-    ],
-  },
-  instruct: {
-    note: "30K Türkçe SFT v2 vs. ufakzeka-1 (182.5M)",
-    models: [
-      { name: "ufakzeka-1 (182.5M)", color: "#64748B", bele: 29.78, arc: 20.48, hb: 38.46, ece: 0.200 },
-      { name: "classic_ar (50.1M)", color: "#1D4ED8", bele: 27.44, arc: 19.88, hb: 38.62, ece: 0.243 },
-      { name: "block_mdlm (50.1M)", color: "#0F766E", bele: 29.33, arc: 22.10, hb: 33.38, ece: 0.186 },
-      { name: "tucker_3d (50.4M)", color: "#B45309", bele: 27.33, arc: 23.29, hb: 35.93, ece: 0.177 },
-      { name: "quantum_phase (50.2M)", color: "#6D28D9", bele: 27.78, arc: 21.42, hb: 36.09, ece: 0.156 },
-    ],
-  },
-};
-
 function renderMetrics(mode) {
-  const ds = DATA[mode];
-  document.getElementById("regimeNote").textContent = ds.note;
+  currentMode = mode;
+  const r = I18N[currentLang].results;
+  const models = DATA[mode];
+  document.getElementById("btnBase").textContent = r.btnBase;
+  document.getElementById("btnInst").textContent = r.btnInst;
+  document.getElementById("regimeNote").textContent = mode === "base" ? r.baseNote : r.instNote;
   document.getElementById("btnBase").classList.toggle("active", mode === "base");
   document.getElementById("btnInst").classList.toggle("active", mode === "instruct");
-
-  const specs = [
-    { key: "bele", title: "Belebele-TR Okuma Anlama (n=900)", dir: "↑ yüksek iyi", max: 35, ref: 25, fmt: v => `${v.toFixed(2)}%` },
-    { key: "arc", title: "ARC-TR Fen Soruları (n=1.172)", dir: "↑ yüksek iyi", max: 28, ref: 25, fmt: v => `${v.toFixed(2)}%` },
-    { key: "hb", title: "HakemBench v1.0 Genel (n=4.275)", dir: "↑ yüksek iyi", max: 45, ref: null, fmt: v => `${v.toFixed(2)}%` },
-    { key: "ece", title: "HakemBench Noul ECE Hatası", dir: "↓ düşük iyi", max: 0.28, ref: null, fmt: v => v.toFixed(3) },
-  ];
+  document.getElementById("btnBase").setAttribute("aria-pressed", String(mode === "base"));
+  document.getElementById("btnInst").setAttribute("aria-pressed", String(mode === "instruct"));
 
   const grid = document.getElementById("metricGrid");
   grid.innerHTML = "";
-  specs.forEach(s => {
+  r.specs.forEach(sp => {
     const box = document.createElement("div");
     box.className = "chart-box";
-    box.innerHTML = `<div class="chart-title"><span>${s.title}</span><span class="dir-badge">${s.dir}</span></div>`;
-    ds.models.forEach(m => {
-      const pct = Math.min(100, (m[s.key] / s.max) * 100);
-      const refHtml = s.ref !== null ? `<div class="bar-ref" style="left:${(s.ref / s.max) * 100}%;" title="Rastgele taban (${s.ref}%)"></div>` : "";
+    box.innerHTML = `<div class="chart-title"><span>${sp.title}</span><span class="dir-badge">${sp.dir}</span></div>`;
+    models.forEach(m => {
+      const pct = Math.min(100, (m[sp.key] / sp.max) * 100);
+      const refHtml = sp.ref !== null ? `<div class="bar-ref" style="left:${(sp.ref / sp.max) * 100}%;" title="${r.randTip(sp.ref)}"></div>` : "";
       const row = document.createElement("div");
       row.className = "bar-row";
       row.innerHTML = `
@@ -1288,7 +1831,7 @@ function renderMetrics(mode) {
           <div class="bar-fill" style="width:${pct}%;background:${m.color};"></div>
           ${refHtml}
         </div>
-        <span class="bar-val">${s.fmt(m[s.key])}</span>
+        <span class="bar-val">${sp.fmt(m[sp.key])}</span>
       `;
       box.appendChild(row);
     });
@@ -1296,9 +1839,75 @@ function renderMetrics(mode) {
   });
 }
 
+function renderPretrainTable() {
+  const t = I18N[currentLang].table;
+  const tbody = document.getElementById("pretrainBody");
+  tbody.innerHTML = "";
+  t.rows.forEach(row => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><span class="dot" style="background:${row.color}"></span>${row.name}</td>
+      <td class="num">${row.params}</td>
+      <td class="num">${row.time}</td>
+      <td class="num">${row.speed}</td>
+      <td class="num">${row.vram}</td>
+      <td class="num">${row.loss}</td>
+      <td class="num">${row.ppl}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
 document.getElementById("btnBase").addEventListener("click", () => renderMetrics("base"));
 document.getElementById("btnInst").addEventListener("click", () => renderMetrics("instruct"));
-renderMetrics("base");
+
+// Language switch controller
+function applyLang(lang, persist = false) {
+  currentLang = lang === "tr" ? "tr" : "en";
+  if (persist) {
+    try { localStorage.setItem("anj1_lang", currentLang); } catch (_) {}
+  }
+  document.documentElement.lang = currentLang;
+
+  const dict = I18N[currentLang];
+  document.title = dict.pageTitle;
+
+  document.getElementById("langEn").classList.toggle("active", currentLang === "en");
+  document.getElementById("langTr").classList.toggle("active", currentLang === "tr");
+  document.getElementById("langEn").setAttribute("aria-pressed", String(currentLang === "en"));
+  document.getElementById("langTr").setAttribute("aria-pressed", String(currentLang === "tr"));
+
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const val = getByPath(dict, el.dataset.i18n);
+    if (typeof val === "string") el.textContent = val;
+  });
+  document.querySelectorAll("[data-i18n-html]").forEach(el => {
+    const val = getByPath(dict, el.dataset.i18nHtml);
+    if (typeof val === "string") el.innerHTML = val;
+  });
+
+  document.getElementById("kpi1Val").textContent = dict.hero.kpi1Val;
+  document.getElementById("kpi2Val").textContent = dict.hero.kpi2Val;
+  document.getElementById("kpi3Val").textContent = dict.hero.kpi3Val;
+  document.getElementById("kpi4Val").textContent = dict.hero.kpi4Val;
+
+  document.getElementById("wfcBadUniq").textContent = dict.wfcCompare.badUniq;
+  document.getElementById("wfcBadBirep").textContent = dict.wfcCompare.badBirep;
+  document.getElementById("wfcGoodUniq").textContent = dict.wfcCompare.goodUniq;
+  document.getElementById("wfcGoodBirep").textContent = dict.wfcCompare.goodBirep;
+
+  renderSim();
+  buildMasks();
+  drawTucker();
+  drawPhase();
+  renderMetrics(currentMode);
+  renderPretrainTable();
+}
+
+document.getElementById("langEn").addEventListener("click", () => applyLang("en", true));
+document.getElementById("langTr").addEventListener("click", () => applyLang("tr", true));
+
+applyLang(currentLang, false);
 </script>
 </body>
 </html>
