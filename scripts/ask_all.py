@@ -1,4 +1,4 @@
-"""Ask all 4 ANJ-1 1B models the exact same Turkish prompt interactively."""
+"""Ask all 4 ANJ-1 1B models (Base or Instruct v2) the exact same Turkish prompt."""
 
 from __future__ import annotations
 
@@ -24,14 +24,55 @@ INSTRUCT_MODELS = [
 ]
 
 
+def _trim_at_stop(ids: list[int], stop_ids: set[int]) -> list[int]:
+    out: list[int] = []
+    for tid in ids:
+        if tid in stop_ids:
+            break
+        out.append(tid)
+    return out
+
+
+def _generate_ar_with_eos(
+    model: ClassicARModel,
+    inp: torch.Tensor,
+    stop_ids: set[int],
+    max_new_tokens: int = 64,
+    temperature: float = 0.6,
+    top_k: int = 30,
+) -> list[int]:
+    idx = inp.clone()
+    generated: list[int] = []
+    for _ in range(max_new_tokens):
+        idx_cond = idx[:, -model.cfg.max_seq_len :]
+        logits = model(idx_cond)["logits"][:, -1, :].float()
+        if temperature <= 0:
+            nxt = int(logits.argmax(dim=-1).item())
+        else:
+            logits = logits / temperature
+            if top_k > 0:
+                v, _ = torch.topk(logits, min(top_k, logits.size(-1)))
+                logits[logits < v[:, [-1]]] = float("-inf")
+            probs = torch.softmax(logits, dim=-1)
+            nxt = int(torch.multinomial(probs, num_samples=1).item())
+        if nxt in stop_ids:
+            break
+        generated.append(nxt)
+        idx = torch.cat([idx, torch.tensor([[nxt]], dtype=torch.long, device=idx.device)], dim=1)
+    return generated
+
+
 def main() -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     tok = Tokenizer.from_file("data/tokenizer/tokenizer.json")
     enc = lambda s: tok.encode(s, add_special_tokens=False).ids
     dec = lambda ids: tok.decode(ids, skip_special_tokens=True)
     bos_id = tok.token_to_id("<|bos|>")
+    eos_id = tok.token_to_id("<|eos|>")
+    pad_id = tok.token_to_id("<|pad|>")
     user_id = tok.token_to_id("<|user|>")
     asst_id = tok.token_to_id("<|assistant|>")
+    stop_ids = {t for t in (eos_id, pad_id, user_id) if t is not None}
 
     args = sys.argv[1:]
     use_instruct = False
@@ -64,20 +105,28 @@ def main() -> None:
         if mcfg.arch == "classic_ar":
             torch.manual_seed(42)
             inp = torch.tensor([[bos_id] + p_ids], dtype=torch.long, device=device)
-            gen = model.generate(inp, max_new_tokens=64, temperature=0.7, top_k=40)
-            ans = dec(gen[0, inp.size(1) :].tolist()).strip()
+            gen_ids = _generate_ar_with_eos(
+                model,
+                inp,
+                stop_ids=stop_ids if use_instruct else {eos_id},
+                max_new_tokens=64,
+                temperature=0.6 if use_instruct else 0.7,
+                top_k=30 if use_instruct else 40,
+            )
+            ans = dec(gen_ids).strip()
         else:
             solver = WFCSolver(model)
             wcfg = WFCConfig(
                 strategy="wfc_backtrack",
-                temperature=0.7,
-                top_k=40,
+                temperature=0.6 if use_instruct else 0.7,
+                top_k=30 if use_instruct else 40,
                 repetition_penalty=1.15,
                 backtrack_threshold=0.08,
                 seed=42,
             )
             res = solver.generate(p_ids, num_blocks=2, cfg=wcfg, bos_token_id=bos_id, device=device)
-            ans = dec(res.generated_tokens).strip()
+            gen_ids = _trim_at_stop(res.generated_tokens, stop_ids) if use_instruct else _trim_at_stop(res.generated_tokens, {eos_id})
+            ans = dec(gen_ids).strip()
 
         print(f"\n[{name}]\n{ans}\n" + "-" * 70)
         del model, ckpt
