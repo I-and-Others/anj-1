@@ -8,7 +8,7 @@
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20Research-FFDD00?logo=buymeacoffee&logoColor=000000)](https://buymeacoffee.com/iandothers)
 
 **Organization:** I&Others  
-**Hugging Face Namespace:** `i-and-others`  
+**Hugging Face Organization:** **[`huggingface.co/i-and-others`](https://huggingface.co/i-and-others)**  
 **Interactive Architecture Visualizer (Live):** **[`i-and-others.github.io/anj-1/reports/anj1_interactive.html`](https://i-and-others.github.io/anj-1/reports/anj1_interactive.html)** *(live animated Classic AR vs. Block MDLM + WFC Backtracking, clickable attention masks, Tucker 3D core, and Quantum Phase wave interference!)*  
 **Full Research Report:** **[`reports/final_report.md`](reports/final_report.md)**  
 **Roadmap (`ANJ-1.1` → `ANJ-2`):** **[`docs/ROADMAP.md`](docs/ROADMAP.md)**  

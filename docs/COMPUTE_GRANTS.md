@@ -69,6 +69,7 @@ on GitHub and Hugging Face under I&Others (`i-and-others`).
 
 Repository & full report: https://github.com/I-and-Others/anj-1/blob/master/reports/final_report.md
 Interactive visualizer: https://i-and-others.github.io/anj-1/reports/anj1_interactive.html
+Hugging Face org: https://huggingface.co/i-and-others
 
 Thank you for your consideration and support for open, reproducible small-LM research.
 
