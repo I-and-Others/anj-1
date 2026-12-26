@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ANJ-1 — Etkileşimli Mimari ve Deney Görselleştirici</title>
+<style>
+  :root {
+    --canvas: #F3F6FA;
+    --surface: #FFFFFF;
+    --ink: #122033;
+    --muted: #52647A;
+    --line: #D2DCE8;
+    --ar: #1D4ED8;
+    --mdlm: #0F766E;
+    --tucker: #B45309;
+    --phase: #6D28D9;
+    --backtrack: #CA8A04;
+    --danger: #B91C1C;
+    --mono: Consolas, "Cascadia Mono", ui-monospace, monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .nav-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 0;
+    flex-wrap: wrap;
+  }
+  .brand {
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-mark {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    background: var(--mdlm);
+    border-radius: 2px;
+  }
+  nav {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+  nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  nav a:hover, nav a:focus-visible { color: var(--ink); text-decoration: underline; }
+
+  main { padding: 36px 0 72px; }
+
+  h1 {
+    font-size: clamp(28px, 4vw, 42px);
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    margin: 0 0 12px;
+    max-width: 24ch;
+  }
+  h2 {
+    font-size: 24px;
+    letter-spacing: -0.02em;
+    margin: 0 0 8px;
+  }
+  h3 {
+    font-size: 17px;
+    letter-spacing: -0.01em;
+    margin: 0 0 6px;
+  }
+  p.lead {
+    color: var(--muted);
+    font-size: 16px;
+    max-width: 72ch;
+    margin: 0 0 24px;
+  }
+  p.note {
+    color: var(--muted);
+    font-size: 14px;
+    max-width: 74ch;
+    margin: 8px 0 0;
+  }
+
+  section {
+    padding: 38px 0;
+    border-top: 1px solid var(--line);
+  }
+  section:first-of-type { border-top: none; padding-top: 8px; }
+
+  .meta-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin: 20px 0 28px;
+  }
+  .meta-cell {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 12px 14px;
+  }
+  .meta-cell strong {
+    display: block;
+    font-size: 20px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .meta-cell span {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .plate {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 20px;
+    margin-top: 14px;
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  button {
+    font-family: var(--sans);
+    font-size: 13.5px;
+    font-weight: 600;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    padding: 7px 14px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  button:hover { background: #E9EFF6; border-color: #B4C4D8; }
+  button:focus-visible { outline: 2px solid var(--mdlm); outline-offset: 2px; }
+  button.primary {
+    background: var(--ink);
+    color: #FFFFFF;
+    border-color: var(--ink);
+  }
+  button.primary:hover { background: #223654; }
+  button.active {
+    background: var(--mdlm);
+    color: #FFFFFF;
+    border-color: var(--mdlm);
+  }
+  .step-readout {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--muted);
+    margin-left: auto;
+  }
+
+  .sim-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 820px) {
+    .sim-grid { grid-template-columns: 1fr; }
+  }
+  .sim-pane {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 14px 16px;
+    background: #F9FBFD;
+  }
+  .sim-pane header-line, .pane-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .tag {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 4px;
+    color: #FFFFFF;
+  }
+  .tag-ar { background: var(--ar); }
+  .tag-mdlm { background: var(--mdlm); }
+  .tag-tucker { background: var(--tucker); }
+  .tag-phase { background: var(--phase); }
+
+  .token-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 78px;
+    align-items: flex-start;
+  }
+  .tok {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 58px;
+    padding: 6px 8px 4px;
+    border-radius: 5px;
+    font-family: var(--mono);
+    font-size: 13px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    transition: background 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
+  }
+  .tok.prefix {
+    background: #E7EEF7;
+    border-color: #C3D2E4;
+    color: var(--ink);
+  }
+  .tok.mask {
+    background: #EFF3F7;
+    border-style: dashed;
+    color: #7A8CA2;
+  }
+  .tok.ar-new {
+    background: #DBEAFE;
+    border-color: var(--ar);
+    color: #1E3A8A;
+    font-weight: 700;
+    transform: translateY(-2px);
+  }
+  .tok.ar-done {
+    background: #EFF6FF;
+    border-color: #93C5FD;
+    color: var(--ink);
+  }
+  .tok.wfc-new {
+    background: #CCFBF1;
+    border-color: var(--mdlm);
+    color: #134E4A;
+    font-weight: 700;
+    transform: translateY(-2px);
+  }
+  .tok.wfc-done {
+    background: #F0FDFA;
+    border-color: #5EEAD4;
+    color: var(--ink);
+  }
+  .tok.wfc-bt {
+    background: #FEF3C7;
+    border-color: var(--backtrack);
+    color: #78350F;
+    font-weight: 700;
+    transform: translateY(-2px);
+  }
+  .ent-bar {
+    width: 100%;
+    height: 4px;
+    margin-top: 5px;
+    background: #E2E8F0;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .ent-fill {
+    height: 100%;
+    background: var(--mdlm);
+    transition: width 0.25s ease, background 0.25s ease;
+  }
+  .ent-fill.warn { background: var(--backtrack); }
+  .sim-caption {
+    margin-top: 10px;
+    font-size: 13px;
+    color: var(--muted);
+    min-height: 42px;
+  }
+
+  /* Attention Mask Explorer */
+  .mask-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 820px) {
+    .mask-grid { grid-template-columns: 1fr; }
+  }
+  .heat {
+    display: grid;
+    gap: 2px;
+    margin-top: 10px;
+  }
+  .cell {
+    aspect-ratio: 1;
+    border-radius: 2px;
+    border: 1px solid rgba(18, 32, 51, 0.08);
+    cursor: pointer;
+    transition: transform 0.1s ease;
+  }
+  .cell:hover { transform: scale(1.12); z-index: 2; outline: 1.5px solid var(--ink); }
+  .c-ar-on { background: var(--ar); }
+  .c-off { background: #E6ECF2; }
+  .c-cc { background: #64748B; }
+  .c-nc { background: #14B8A6; }
+  .c-nn { background: var(--mdlm); }
+  .c-cn-block { background: #FEE2E2; }
+  .legend {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-top: 10px;
+  }
+  .swatch {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border-radius: 2px;
+    margin-right: 4px;
+    vertical-align: -1px;
+  }
+  .quad-info {
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: #F3F6FA;
+    border-left: 3px solid var(--mdlm);
+    font-size: 13.5px;
+    min-height: 52px;
+  }
+
+  /* Quantum Phase & Tucker 3D */
+  .dual-lab {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 860px) {
+    .dual-lab { grid-template-columns: 1fr; }
+  }
+  canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: #F9FBFD;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 10px;
+    font-size: 13.5px;
+  }
+  input[type="range"] { flex: 1; accent-color: var(--phase); }
+
+  /* Results Explorer */
+  .metric-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    margin-top: 14px;
+  }
+  @media (max-width: 820px) {
+    .metric-grid { grid-template-columns: 1fr; }
+  }
+  .chart-box {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 14px 16px;
+    background: #F9FBFD;
+  }
+  .chart-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .dir-badge {
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: #E2E8F0;
+    color: var(--ink);
+  }
+  .bar-row {
+    display: grid;
+    grid-template-columns: 145px 1fr 64px;
+    gap: 10px;
+    align-items: center;
+    margin: 7px 0;
+    font-size: 13px;
+  }
+  .bar-track {
+    height: 18px;
+    background: #E6ECF2;
+    border-radius: 3px;
+    position: relative;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.35s ease;
+  }
+  .bar-ref {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1.5px;
+    background: #334155;
+    opacity: 0.7;
+  }
+  .bar-val {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* WFC Before / After */
+  .wfc-compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-top: 12px;
+  }
+  @media (max-width: 780px) {
+    .wfc-compare { grid-template-columns: 1fr; }
+  }
+  .quote-card {
+    background: #F9FBFD;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 14px;
+    font-size: 13.5px;
+  }
+  .quote-card.good { border-left: 3px solid var(--mdlm); }
+  .quote-card.bad { border-left: 3px solid #94A3B8; }
+  .stat-inline {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+
+  /* Two-column prose Q&A */
+  .qa-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin-top: 12px;
+  }
+  @media (max-width: 820px) {
+    .qa-grid { grid-template-columns: 1fr; }
+  }
+  .qa-item {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 16px 18px;
+    font-size: 14.5px;
+  }
+
+  footer {
+    border-top: 1px solid var(--line);
+    padding: 24px 0 40px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span>ANJ-1 Araştırma Laboratuvarı — I&amp;Others</span>
+    </div>
+    <nav>
+      <a href="#uretim">Üretim Animasyonu</a>
+      <a href="#maskeler">Dikkat Maskeleri</a>
+      <a href="#deneysel">Tucker 3D &amp; Kuantum Faz</a>
+      <a href="#sonuclar">10 Modelli Sonuçlar</a>
+      <a href="#sorular">Dönüştürme &amp; SSS</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="uretim">
+    <h1>Normal Transformer ve Blok Difüzyon Nasıl Düşünür?</h1>
+    <p class="lead">
+      Aynı <strong>50M parametre</strong> ve aynı <strong>1B sızıntısız Türkçe token</strong> bütçesiyle 4 mimariyi sıfırdan eğittik.
+      Soldaki klasik model metni katı biçimde soldan sağa tek tek yazar; sağdaki blok difüzyon modelimiz tüm bloğu aynı anda görür,
+      en emin olduğu boşlukları önce kapatır ve çelişki yakalarsa <strong>sarı renkle geri alıp düzeltir</strong>.
+    </p>
+
+    <div class="meta-strip">
+      <div class="meta-cell"><strong>50,1M</strong><span>Eşit parametre bütçesi (4 model)</span></div>
+      <div class="meta-cell"><strong>999,8M</strong><span>Temiz Türkçe token (60/25/15)</span></div>
+      <div class="meta-cell"><strong>0 / 9.030</strong><span>Benchmark sızıntısı (%0,000)</span></div>
+      <div class="meta-cell"><strong>10 Model</strong><span>182,5M ufakzeka-1 ile aynı test</span></div>
+    </div>
+
+    <div class="plate">
+      <div class="controls">
+        <button class="primary" id="btnPlay" type="button">Oynat</button>
+        <button id="btnStep" type="button">1 Adım İlerle</button>
+        <button id="btnReset" type="button">Başa Sar</button>
+        <span class="step-readout" id="stepReadout">Adım 0 / 7</span>
+      </div>
+
+      <div class="sim-grid">
+        <div class="sim-pane">
+          <div class="pane-head">
+            <h3>Klasik Transformer (Soldan Sağa)</h3>
+            <span class="tag tag-ar">classic_ar</span>
+          </div>
+          <div class="token-row" id="arRow"></div>
+          <p class="sim-caption" id="arCaption">Başlamak için "Oynat" veya "1 Adım İlerle" düğmesine tıkla.</p>
+        </div>
+
+        <div class="sim-pane">
+          <div class="pane-head">
+            <h3>Blok Difüzyon + WFC Backtracking</h3>
+            <span class="tag tag-mdlm">block_mdlm</span>
+          </div>
+          <div class="token-row" id="wfcRow"></div>
+          <p class="sim-caption" id="wfcCaption">Boş kareler (▢) henüz çözülmemiş maskelerdir; alt çizgi belirsizliği (entropi) gösterir.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="maskeler">
+    <h2>Dikkat Maskesi Röntgeni: Hangi Token Nereyi Görür?</h2>
+    <p class="lead">
+      Karelerin üzerine gel veya tıkla. Klasik AR yalnızca geçmişi görür; ANJ-1 Blok Difüzyon ise eğitimde
+      <strong>[Temiz Bloklar | Aktif Gürültülü Blok]</strong> yapısını tek matriste çalıştırarak hem çift yönlü düşünmeyi
+      hem de hızlı KV-cache kullanımını korur.
+    </p>
+
+    <div class="plate">
+      <div class="mask-grid">
+        <div>
+          <h3>Classic AR — Nedensel Maske (8×8)</h3>
+          <div class="heat" id="arMask" style="grid-template-columns: repeat(8, 1fr); max-width: 280px;"></div>
+          <div class="legend">
+            <span><i class="swatch c-ar-on"></i>İzinli (sol / üstteki geçmiş)</span>
+            <span><i class="swatch c-off"></i>Yasak (gelecek)</span>
+          </div>
+        </div>
+
+        <div>
+          <h3>Block MDLM — BD3LM Maskesi (2L×2L, blok=4)</h3>
+          <div class="heat" id="mdlmMask" style="grid-template-columns: repeat(16, 1fr); max-width: 380px;"></div>
+          <div class="legend">
+            <span><i class="swatch c-cc"></i>Temiz → Temiz</span>
+            <span><i class="swatch c-cn-block"></i>Temiz → Gürültülü (Yasak)</span>
+            <span><i class="swatch c-nc"></i>Gürültülü → Önceki Temiz</span>
+            <span><i class="swatch c-nn"></i>Gürültülü → Kendi Bloku (Çift yönlü)</span>
+          </div>
+          <div class="quad-info" id="quadInfo">
+            Bir kareye tıkla veya üzerine gel — o bağlantının neden açık ya da kapalı olduğunu gör.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="deneysel">
+    <h2>İki Deneysel Motor: Tucker 3D ve Kuantum Faz Girişimi</h2>
+    <p class="lead">
+      İkisini de aynı <code>50M ± 0,4%</code> bütçesi içinde, blok difüzyonun içine tak-çıkar katman olarak yerleştirdik.
+    </p>
+
+    <div class="dual-lab">
+      <div class="plate" style="margin-top:0;">
+        <div class="pane-head">
+          <h3>Tucker 3D Çekirdek Katmanı</h3>
+          <span class="tag tag-tucker">tucker_3d</span>
+        </div>
+        <canvas id="tuckerCanvas" width="480" height="250"></canvas>
+        <div class="slider-row">
+          <label for="tuckerMix">3D Etkileşim Kapısı:</label>
+          <input id="tuckerMix" type="range" min="0" max="100" value="65">
+          <span id="tuckerVal" style="font-family:var(--mono);width:42px;text-align:right;">0.65</span>
+        </div>
+        <p class="note">
+          Tam 3 boyutlu çarpım <code>512³ = 134M</code> parametre isterdi. Tucker ayrışımı girişi iki küçük vektöre
+          (<code>r=64</code>) sıkıştırır, <code>G(64×64×64)</code> çekirdeğinde çarpımsal etkileştirir ve tekrar
+          <code>512</code> boyutuna geri taşır. Sonuçta <strong>ARC-TR'de 10 modelin en yüksek skorunu (%23,29)</strong> verdi.
+        </p>
+      </div>
+
+      <div class="plate" style="margin-top:0;">
+        <div class="pane-head">
+          <h3>Karmaşık Sayılı Faz Girişimi</h3>
+          <span class="tag tag-phase">quantum_phase</span>
+        </div>
+        <canvas id="phaseCanvas" width="480" height="250"></canvas>
+        <div class="slider-row">
+          <label for="phaseSlider">Faz Farkı (Δφ):</label>
+          <input id="phaseSlider" type="range" min="0" max="360" value="35">
+          <span id="phaseVal" style="font-family:var(--mono);width:48px;text-align:right;">35°</span>
+        </div>
+        <p class="note" id="phaseNote">
+          <strong>Yapıcı girişim:</strong> İki vektör aynı yöne yaklaştığında genlik güçlenir; zıt yöne (180°) döndüğünde
+          birbirini söndürür. <code>ComplexLinear</code> bu işlemi yavaş <code>complex64</code> yerine eşli
+          <code>bf16</code> matrisleriyle yapar ve <strong>HakemBench kalibrasyonunda (#1 ECE)</strong> öne çıktı.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section id="sonuclar">
+    <h2>Doğrulanmış Sonuçlar: 50M ANJ-1 vs. 182,5M ufakzeka-1</h2>
+    <p class="lead">
+      Tüm 10 model aynı değerlendirme kodunda, sıfır benchmark sızıntısı (<code>0 / 9.030</code>) ve sıfır HakemBench
+      eğitimiyle ölçüldü. Her kutunun sağ üstünde metriğin yönü açıkça yazar.
+    </p>
+
+    <div class="plate">
+      <div class="controls">
+        <button id="btnBase" class="active" type="button">Base vs. Base</button>
+        <button id="btnInst" type="button">Instruct vs. Instruct (30K SFT v2)</button>
+        <span class="step-readout" id="regimeNote">Aynı zero-shot kod, sıfır sohbet şablonu</span>
+      </div>
+
+      <div class="metric-grid" id="metricGrid"></div>
+
+      <h3 style="margin-top:26px;">WFC + Backtracking Canlı Tekrar Kırma Kanıtı (block_mdlm_1b)</h3>
+      <div class="wfc-compare">
+        <div class="quote-card bad">
+          <strong>Saf Entropi (backtrack kapalı, rp=1.0)</strong>
+          <p style="margin:6px 0 0;">
+            "Ankara'da bugün hava transferi yapılacağı ve yarın da dün hava transferi sağlanacağı bildirildi.
+            Ankara'da Ankara'da bugün hava transferi yapılacağı..."
+          </p>
+          <div class="stat-inline">bt=0 | benzersizlik=0.33 | bigram tekrarı=0.56</div>
+        </div>
+        <div class="quote-card good">
+          <strong>WFC + Backtracking + rp=1.15</strong>
+          <p style="margin:6px 0 0;">
+            "Ankara'da bugün hava transferi yapılacağı ve yarın da uçurumdan çıkış sağlanacağı bildirildi.
+            Banajlar, Ankara'nın önemli hava hizmeti sağlayıcılarıdır. Valioğlu, Sincan'da..."
+          </p>
+          <div class="stat-inline">bt=19 geri izleme | benzersizlik=0.92 | bigram tekrarı=0.00</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="sorular">
+    <h2>Sık Sorulan Teknik Sorular (Dürüst Değerlendirme)</h2>
+    <div class="qa-grid">
+      <div class="qa-item">
+        <h3>TYT sorusunda modeller neden yeni soru yazdı?</h3>
+        <p>
+          Çünkü <code>ask_all.py</code> sohbet eğitimsiz <strong>Base</strong> modelleri çalıştırdı. Base modeller web,
+          Wikipedia ve PDF'lerde bir sorudan sonra sıradaki sorunun geldiğini öğrendi. Aynı modeller
+          <code>Türkiye'nin başkenti</code> dendiğinde 3/4 oranında doğru biçimde <strong>Ankara</strong> yazdı.
+          Çoktan seçmeli şık seçip durma davranışı için soru-cevap SFT'si ve güvenilir <code>&lt;|eos|&gt;</code> durması gerekir.
+        </p>
+      </div>
+      <div class="qa-item">
+        <h3>BİLGEM 9B gibi hazır AR modeli blok difüzyona çevrilir mi?</h3>
+        <p>
+          <strong>Evet, imkânsız değil!</strong> Literatürde buna <em>AR → Diffusion Adaptation</em> deniyor:
+          hazır ağırlıklar korunur, <code>&lt;|mask|&gt;</code> eklenir ve dikkat maskesi kademeli olarak blok içi
+          çift yönlüye açılır (orijinal verinin ~%1–5'i yeterli). <strong>9B</strong> için A100-80GB / çoklu GPU gerekir;
+          ama <strong><code>ufakzeka-1-base</code> (182,5M)</strong> modelini <code>block_mdlm</code>'e çevirmek tek
+          A100-40GB'de 2–3 saatte yapılabilir!
+        </p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    I&amp;Others — ANJ-1 Açık Bilim Araştırma Raporu · Lisans: MITNC-1.0 · Tüm metrikler repo içi doğrulama kayıtlarından
+    (<code>experiments/runs.jsonl</code>, <code>logs/treval_results.json</code>, <code>logs/hakembench_zeroshot.json</code>,
+    <code>logs/ufakzeka_baselines.json</code>, <code>logs/instruct_v2_eval.json</code>) doğrudan alınmıştır.
+  </div>
+</footer>
+
+<script>
+// ---------------------------------------------------------------------------
+// 1. Live Classic AR vs. Block MDLM + WFC Backtracking Animation
+// ---------------------------------------------------------------------------
+const prefixTokens = ["Türkiye'nin", "başkenti"];
+const arTimeline = [
+  { tokens: [], caption: "Başlamak için Oynat veya 1 Adım İlerle'ye tıkla." },
+  { tokens: ["Ankara'dır"], caption: "Adım 1: Sadece soldaki 2 kelimeye bakıp ilk token'ı tahmin eder." },
+  { tokens: ["Ankara'dır", ","], caption: "Adım 2: Artık geri dönemez; virgül sabitlendi." },
+  { tokens: ["Ankara'dır", ",", "ülkenin"], caption: "Adım 3: Soldan sağa tek tek ilerler." },
+  { tokens: ["Ankara'dır", ",", "ülkenin", "ikinci"], caption: "Adım 4: Bir hata yaptı ('ikinci' — aslında en büyük 2. şehir!)." },
+  { tokens: ["Ankara'dır", ",", "ülkenin", "ikinci", "büyük"], caption: "Adım 5: Klasik AR önceki token'ı silemez, hatayı taşımak zorunda kalır." },
+  { tokens: ["Ankara'dır", ",", "ülkenin", "ikinci", "büyük", "şehridir."], caption: "Adım 6: Cümle bitti; erken yapılan hata düzeltilemedi." },
+  { tokens: ["Ankara'dır", ",", "ülkenin", "ikinci", "büyük", "şehridir."], caption: "Özet: Hızlıdır ama geri izleme (backtrack) yeteneği yoktur." },
+];
+
+const wfcTimeline = [
+  {
+    toks: ["▢", "▢", "▢", "▢", "▢", "▢"],
+    cls: ["mask", "mask", "mask", "mask", "mask", "mask"],
+    ent: [0.35, 0.78, 0.65, 0.85, 0.72, 0.30],
+    caption: "Tüm 6 boşluk aynı anda maskeli. Model en düşük belirsizlikteki kareyi (▢) arar.",
+  },
+  {
+    toks: ["▢", "▢", "▢", "▢", "▢", "."],
+    cls: ["mask", "mask", "mask", "mask", "mask", "wfc-new"],
+    ent: [0.22, 0.70, 0.60, 0.82, 0.55, 0],
+    caption: "Sıradışı çöküş! En emin olduğu nokta sondaki '.' olduğu için önce orayı kilitledi.",
+  },
+  {
+    toks: ["Ankara'dır", "▢", "▢", "▢", "▢", "."],
+    cls: ["wfc-new", "mask", "mask", "mask", "mask", "wfc-done"],
+    ent: [0, 0.42, 0.58, 0.74, 0.48, 0],
+    caption: "Hem baştaki 'Türkiye'nin başkenti' hem sondaki '.' bilgisini görüp 'Ankara'dır' çöktü.",
+  },
+  {
+    toks: ["Ankara'dır", ";", "▢", "ikinci", "▢", "."],
+    cls: ["wfc-done", "wfc-new", "mask", "wfc-new", "mask", "wfc-done"],
+    ent: [0, 0, 0.35, 0, 0.40, 0],
+    caption: "İki pozisyon daha çöktü; ancak 'ikinci' kelimesi bağlamla çelişme riski taşıyor.",
+  },
+  {
+    toks: ["Ankara'dır", ";", "ülkenin", "ikinci", "şehridir", "."],
+    cls: ["wfc-done", "wfc-done", "wfc-new", "wfc-done", "wfc-new", "wfc-done"],
+    ent: [0, 0, 0, 0.90, 0, 0],
+    caption: "'ülkenin' ve 'şehridir' görünce 'ikinci' token'ının güven olasılığı eşik altına düştü!",
+  },
+  {
+    toks: ["Ankara'dır", ";", "ülkenin", "▢", "şehridir", "."],
+    cls: ["wfc-done", "wfc-done", "wfc-done", "wfc-bt", "wfc-done", "wfc-done"],
+    ent: [0, 0, 0, 0.25, 0, 0],
+    caption: "BACKTRACK! Çelişkili 'ikinci' token'ı sarı renkle yeniden maskelendi (re-mask).",
+  },
+  {
+    toks: ["Ankara'dır", ";", "ülkenin", "en büyük", "şehridir", "."],
+    cls: ["wfc-done", "wfc-done", "wfc-done", "wfc-new", "wfc-done", "wfc-done"],
+    ent: [0, 0, 0, 0, 0, 0],
+    caption: "Çift yönlü bağlamla doğru kelime yeniden dolduruldu — hata yerinde onarıldı!",
+  },
+  {
+    toks: ["Ankara'dır", ";", "ülkenin", "en büyük", "şehridir", "."],
+    cls: ["wfc-done", "wfc-done", "wfc-done", "wfc-done", "wfc-done", "wfc-done"],
+    ent: [0, 0, 0, 0, 0, 0],
+    caption: "Özet: Blok içi çift yönlü dikkat + güven tabanlı geri izleme = kendi kendini düzelten üretim.",
+  },
+];
+
+let simStep = 0;
+let playTimer = null;
+
+function renderSim() {
+  document.getElementById("stepReadout").textContent = `Adım ${simStep} / ${arTimeline.length - 1}`;
+
+  const arRow = document.getElementById("arRow");
+  arRow.innerHTML = "";
+  prefixTokens.forEach(t => {
+    const el = document.createElement("div");
+    el.className = "tok prefix";
+    el.textContent = t;
+    arRow.appendChild(el);
+  });
+  const arState = arTimeline[simStep];
+  arState.tokens.forEach((t, i) => {
+    const el = document.createElement("div");
+    el.className = "tok " + (i === arState.tokens.length - 1 && simStep <= 6 ? "ar-new" : "ar-done");
+    el.textContent = t;
+    arRow.appendChild(el);
+  });
+  document.getElementById("arCaption").textContent = arState.caption;
+
+  const wfcRow = document.getElementById("wfcRow");
+  wfcRow.innerHTML = "";
+  prefixTokens.forEach(t => {
+    const el = document.createElement("div");
+    el.className = "tok prefix";
+    el.textContent = t;
+    wfcRow.appendChild(el);
+  });
+  const wState = wfcTimeline[simStep];
+  wState.toks.forEach((t, i) => {
+    const el = document.createElement("div");
+    el.className = "tok " + wState.cls[i];
+    el.innerHTML = `<span>${t}</span>`;
+    if (wState.ent[i] > 0) {
+      const bar = document.createElement("div");
+      bar.className = "ent-bar";
+      const fill = document.createElement("div");
+      fill.className = "ent-fill" + (wState.ent[i] >= 0.88 ? " warn" : "");
+      fill.style.width = `${Math.round(wState.ent[i] * 100)}%`;
+      bar.appendChild(fill);
+      el.appendChild(bar);
+    }
+    wfcRow.appendChild(el);
+  });
+  document.getElementById("wfcCaption").textContent = wState.caption;
+}
+
+document.getElementById("btnStep").addEventListener("click", () => {
+  simStep = (simStep + 1) % arTimeline.length;
+  renderSim();
+});
+document.getElementById("btnReset").addEventListener("click", () => {
+  clearInterval(playTimer);
+  playTimer = null;
+  document.getElementById("btnPlay").textContent = "Oynat";
+  simStep = 0;
+  renderSim();
+});
+document.getElementById("btnPlay").addEventListener("click", () => {
+  if (playTimer) {
+    clearInterval(playTimer);
+    playTimer = null;
+    document.getElementById("btnPlay").textContent = "Oynat";
+    return;
+  }
+  document.getElementById("btnPlay").textContent = "Duraklat";
+  playTimer = setInterval(() => {
+    simStep = simStep + 1;
+    if (simStep >= arTimeline.length) {
+      simStep = 0;
+    }
+    renderSim();
+  }, 1500);
+});
+renderSim();
+
+// ---------------------------------------------------------------------------
+// 2. Attention Mask Heatmaps
+// ---------------------------------------------------------------------------
+const arMaskEl = document.getElementById("arMask");
+for (let r = 0; r < 8; r++) {
+  for (let c = 0; c < 8; c++) {
+    const cell = document.createElement("div");
+    cell.className = "cell " + (c <= r ? "c-ar-on" : "c-off");
+    cell.title = c <= r
+      ? `AR Token ${r} → Token ${c}: İzinli (geçmiş token)`
+      : `AR Token ${r} → Token ${c}: Yasak (geleceği göremez)`;
+    arMaskEl.appendChild(cell);
+  }
+}
+
+const mdlmMaskEl = document.getElementById("mdlmMask");
+const quadInfo = document.getElementById("quadInfo");
+const L = 8, B = 4;
+for (let r = 0; r < 2 * L; r++) {
+  for (let c = 0; c < 2 * L; c++) {
+    const rNoisy = r >= L;
+    const cNoisy = c >= L;
+    const rBlk = Math.floor((r % L) / B);
+    const cBlk = Math.floor((c % L) / B);
+    let cls = "c-off";
+    let msg = "";
+    if (!rNoisy && !cNoisy) {
+      if (rBlk >= cBlk) {
+        cls = "c-cc";
+        msg = `Temiz Blok ${rBlk} → Temiz Blok ${cBlk}: İzinli. Geçmiş temiz bloklar KV-cache'te saklanır.`;
+      } else {
+        msg = `Temiz Blok ${rBlk} → Gelecek Temiz Blok ${cBlk}: Yasak (bloklar arası nedensellik).`;
+      }
+    } else if (!rNoisy && cNoisy) {
+      cls = "c-cn-block";
+      msg = "Temiz → Gürültülü: KESİNLİKLE YASAK. Maskeli hedef cevabın sızmasını önler.";
+    } else if (rNoisy && !cNoisy) {
+      if (rBlk > cBlk) {
+        cls = "c-nc";
+        msg = `Gürültülü Blok ${rBlk} → Önceki Temiz Blok ${cBlk}: İzinli. Çıkarımda KV-cache ile birebir aynıdır!`;
+      } else {
+        msg = `Gürültülü Blok ${rBlk} → Kendi/Gelecek Temiz Blok ${cBlk}: Yasak (sızıntı koruması).`;
+      }
+    } else {
+      if (rBlk === cBlk) {
+        cls = "c-nn";
+        msg = `Gürültülü Blok ${rBlk} ↔ Gürültülü Blok ${cBlk}: ÇİFT YÖNLÜ! WFC ve backtracking bu alanda çalışır.`;
+      } else {
+        msg = `Gürültülü Blok ${rBlk} → Diğer Gürültülü Blok ${cBlk}: Yasak (blok izolasyonu).`;
+      }
+    }
+    const cell = document.createElement("div");
+    cell.className = "cell " + cls;
+    const show = () => { quadInfo.textContent = msg; };
+    cell.addEventListener("mouseenter", show);
+    cell.addEventListener("click", show);
+    mdlmMaskEl.appendChild(cell);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 3. Tucker 3D Schematic Canvas
+// ---------------------------------------------------------------------------
+const tCanvas = document.getElementById("tuckerCanvas");
+const tCtx = tCanvas.getContext("2d");
+const tSlider = document.getElementById("tuckerMix");
+const tVal = document.getElementById("tuckerVal");
+
+function drawTucker() {
+  const g = Number(tSlider.value) / 100;
+  tVal.textContent = g.toFixed(2);
+  tCtx.clearRect(0, 0, 480, 250);
+
+  // Helper boxes
+  const box = (x, y, w, h, fill, stroke, text, sub) => {
+    tCtx.fillStyle = fill;
+    tCtx.strokeStyle = stroke;
+    tCtx.lineWidth = 1.5;
+    tCtx.fillRect(x, y, w, h);
+    tCtx.strokeRect(x, y, w, h);
+    tCtx.fillStyle = "#122033";
+    tCtx.font = "bold 12px Segoe UI, sans-serif";
+    tCtx.textAlign = "center";
+    tCtx.fillText(text, x + w / 2, y + h / 2 - (sub ? 2 : -4));
+    if (sub) {
+      tCtx.fillStyle = "#52647A";
+      tCtx.font = "11px Consolas, monospace";
+      tCtx.fillText(sub, x + w / 2, y + h / 2 + 13);
+    }
+  };
+
+  // Lines
+  const line = (x1, y1, x2, y2, color, lw) => {
+    tCtx.beginPath();
+    tCtx.moveTo(x1, y1);
+    tCtx.lineTo(x2, y2);
+    tCtx.strokeStyle = color;
+    tCtx.lineWidth = lw;
+    tCtx.stroke();
+  };
+
+  // SwiGLU path (top)
+  line(78, 120, 180, 56, "#64748B", 2);
+  line(288, 56, 396, 120, "#64748B", 2);
+  box(18, 96, 62, 48, "#E7EEF7", "#94A3B8", "x", "d=512");
+  box(180, 32, 108, 48, "#F1F5F9", "#64748B", "SwiGLU", "d_ff=1184");
+
+  // Tucker 3D path (bottom)
+  const alpha = 0.25 + g * 0.75;
+  const col = `rgba(180, 83, 9, ${alpha.toFixed(2)})`;
+  line(80, 126, 130, 152, col, 1.5 + g * 2);
+  line(80, 132, 130, 198, col, 1.5 + g * 2);
+  line(192, 152, 232, 175, col, 1.5 + g * 2);
+  line(192, 198, 232, 175, col, 1.5 + g * 2);
+  line(292, 175, 328, 175, col, 1.5 + g * 2);
+  line(384, 175, 408, 136, col, 1.5 + g * 2);
+
+  box(130, 134, 62, 34, "#FEF3C7", col, "a = Ax", "r=64");
+  box(130, 182, 62, 34, "#FEF3C7", col, "b = Bx", "r=64");
+
+  // 3D Isometric Cube for Core G(r,r,r)
+  const cx = 232, cy = 152, s = 42, d = 14;
+  tCtx.lineWidth = 1.6;
+  tCtx.strokeStyle = "#92400E";
+  // Front face
+  tCtx.fillStyle = `rgba(245, 158, 11, ${(0.25 + g * 0.55).toFixed(2)})`;
+  tCtx.fillRect(cx, cy + d, s, s);
+  tCtx.strokeRect(cx, cy + d, s, s);
+  // Top face
+  tCtx.beginPath();
+  tCtx.moveTo(cx, cy + d);
+  tCtx.lineTo(cx + d, cy);
+  tCtx.lineTo(cx + s + d, cy);
+  tCtx.lineTo(cx + s, cy + d);
+  tCtx.closePath();
+  tCtx.fillStyle = `rgba(251, 191, 36, ${(0.35 + g * 0.55).toFixed(2)})`;
+  tCtx.fill(); tCtx.stroke();
+  // Side face
+  tCtx.beginPath();
+  tCtx.moveTo(cx + s, cy + d);
+  tCtx.lineTo(cx + s + d, cy);
+  tCtx.lineTo(cx + s + d, cy + s);
+  tCtx.lineTo(cx + s, cy + s + d);
+  tCtx.closePath();
+  tCtx.fillStyle = `rgba(217, 119, 6, ${(0.35 + g * 0.55).toFixed(2)})`;
+  tCtx.fill(); tCtx.stroke();
+  tCtx.fillStyle = "#122033";
+  tCtx.font = "bold 11px Consolas, monospace";
+  tCtx.fillText("G(r³)", cx + s / 2, cy + d + s / 2 + 4);
+
+  box(328, 155, 58, 40, "#FEF3C7", col, "C", "→512");
+  box(396, 96, 66, 48, "#ECFDF5", "#0F766E", "Çıkış", "y=b+αc");
+}
+tSlider.addEventListener("input", drawTucker);
+drawTucker();
+
+// ---------------------------------------------------------------------------
+// 4. Quantum Phase Wave Interference Canvas
+// ---------------------------------------------------------------------------
+const pCanvas = document.getElementById("phaseCanvas");
+const pCtx = pCanvas.getContext("2d");
+const pSlider = document.getElementById("phaseSlider");
+const pVal = document.getElementById("phaseVal");
+const pNote = document.getElementById("phaseNote");
+
+function drawPhase() {
+  const deg = Number(pSlider.value);
+  const rad = (deg * Math.PI) / 180;
+  pVal.textContent = `${deg}°`;
+  pCtx.clearRect(0, 0, 480, 250);
+
+  // Axis
+  pCtx.strokeStyle = "#CBD5E1";
+  pCtx.lineWidth = 1;
+  pCtx.beginPath();
+  pCtx.moveTo(20, 125);
+  pCtx.lineTo(310, 125);
+  pCtx.stroke();
+
+  // Wave 1 (real channel)
+  pCtx.beginPath();
+  pCtx.strokeStyle = "rgba(29, 78, 216, 0.55)";
+  pCtx.lineWidth = 2;
+  for (let i = 0; i <= 290; i++) {
+    const y = 125 - Math.sin((i / 290) * Math.PI * 4) * 38;
+    i === 0 ? pCtx.moveTo(20 + i, y) : pCtx.lineTo(20 + i, y);
+  }
+  pCtx.stroke();
+
+  // Wave 2 (shifted imaginary projection)
+  pCtx.beginPath();
+  pCtx.strokeStyle = "rgba(15, 118, 110, 0.55)";
+  pCtx.lineWidth = 2;
+  for (let i = 0; i <= 290; i++) {
+    const y = 125 - Math.sin((i / 290) * Math.PI * 4 + rad) * 38;
+    i === 0 ? pCtx.moveTo(20 + i, y) : pCtx.lineTo(20 + i, y);
+  }
+  pCtx.stroke();
+
+  // Combined interference wave
+  pCtx.beginPath();
+  pCtx.strokeStyle = "#6D28D9";
+  pCtx.lineWidth = 3;
+  let maxAmp = 0;
+  for (let i = 0; i <= 290; i++) {
+    const v = Math.sin((i / 290) * Math.PI * 4) + Math.sin((i / 290) * Math.PI * 4 + rad);
+    maxAmp = Math.max(maxAmp, Math.abs(v));
+    const y = 125 - v * 38;
+    i === 0 ? pCtx.moveTo(20 + i, y) : pCtx.lineTo(20 + i, y);
+  }
+  pCtx.stroke();
+
+  // Phasor circle on the right
+  const cx = 398, cy = 125, r = 46;
+  pCtx.strokeStyle = "#CBD5E1";
+  pCtx.lineWidth = 1.2;
+  pCtx.beginPath(); pCtx.arc(cx, cy, r, 0, Math.PI * 2); pCtx.stroke();
+
+  const drawVec = (ang, mag, color) => {
+    const ex = cx + Math.cos(ang) * r * mag;
+    const ey = cy - Math.sin(ang) * r * mag;
+    pCtx.strokeStyle = color;
+    pCtx.lineWidth = 2.5;
+    pCtx.beginPath(); pCtx.moveTo(cx, cy); pCtx.lineTo(ex, ey); pCtx.stroke();
+    pCtx.fillStyle = color;
+    pCtx.beginPath(); pCtx.arc(ex, ey, 3.5, 0, Math.PI * 2); pCtx.fill();
+  };
+  drawVec(0, 0.72, "#1D4ED8");
+  drawVec(rad, 0.72, "#0F766E");
+  const rx = 0.72 + 0.72 * Math.cos(rad);
+  const ry = 0.72 * Math.sin(rad);
+  drawVec(Math.atan2(ry, rx), Math.min(1.42, Math.hypot(rx, ry)), "#6D28D9");
+
+  pCtx.fillStyle = "#52647A";
+  pCtx.font = "12px Consolas, monospace";
+  pCtx.textAlign = "center";
+  pCtx.fillText(`Toplam genlik = ${maxAmp.toFixed(2)}`, 165, 232);
+  pCtx.fillText("Fazör (R + i·I)", cx, 232);
+
+  if (deg <= 60 || deg >= 300) {
+    pNote.innerHTML = "<strong>Yapıcı girişim:</strong> Fazlar hizalı; dalgalar birbirini güçlendiriyor (<code>ComplexLinear</code> + <code>modReLU</code> sinyali geçiriyor).";
+  } else if (deg >= 140 && deg <= 220) {
+    pNote.innerHTML = "<strong>Yıkıcı girişim:</strong> Fazlar zıt; sinyaller birbirini söndürerek gürültü veya çelişkiyi bastırıyor.";
+  } else {
+    pNote.innerHTML = "<strong>Kısmi girişim:</strong> Faz açısı değiştikçe sinyalin yalnızca büyüklüğü değil yönü de yeniden ağırlıklandırılıyor.";
+  }
+}
+pSlider.addEventListener("input", drawPhase);
+drawPhase();
+
+// ---------------------------------------------------------------------------
+// 5. Verified 10-Model Results Dashboard
+// ---------------------------------------------------------------------------
+const DATA = {
+  base: {
+    note: "Aynı zero-shot kod, sıfır sohbet şablonu, 0% benchmark eğitimi",
+    models: [
+      { name: "ufakzeka-1 (182.5M)", color: "#64748B", bele: 29.67, arc: 22.78, hb: 38.74, ece: 0.219 },
+      { name: "classic_ar (50.1M)",  color: "#1D4ED8", bele: 26.89, arc: 21.25, hb: 38.71, ece: 0.201 },
+      { name: "block_mdlm (50.1M)",  color: "#0F766E", bele: 30.56, arc: 22.10, hb: 34.11, ece: 0.148 },
+      { name: "tucker_3d (50.4M)",   color: "#B45309", bele: 29.11, arc: 22.95, hb: 33.43, ece: 0.141 },
+      { name: "quantum_phase (50.2M)", color: "#6D28D9", bele: 28.89, arc: 22.35, hb: 36.28, ece: 0.136 },
+    ],
+  },
+  instruct: {
+    note: "ANJ-1-Instruct v2 (30K Türkçe diyalog × 2 epoch) vs. ufakzeka-1 (182.5M)",
+    models: [
+      { name: "ufakzeka-1 (182.5M)", color: "#64748B", bele: 29.78, arc: 20.48, hb: 38.46, ece: 0.200 },
+      { name: "classic_ar (50.1M)",  color: "#1D4ED8", bele: 27.44, arc: 19.88, hb: 38.62, ece: 0.243 },
+      { name: "block_mdlm (50.1M)",  color: "#0F766E", bele: 29.33, arc: 22.10, hb: 33.38, ece: 0.186 },
+      { name: "tucker_3d (50.4M)",   color: "#B45309", bele: 27.33, arc: 23.29, hb: 35.93, ece: 0.177 },
+      { name: "quantum_phase (50.2M)", color: "#6D28D9", bele: 27.78, arc: 21.42, hb: 36.09, ece: 0.156 },
+    ],
+  },
+};
+
+function renderMetrics(mode) {
+  const ds = DATA[mode];
+  document.getElementById("regimeNote").textContent = ds.note;
+  document.getElementById("btnBase").classList.toggle("active", mode === "base");
+  document.getElementById("btnInst").classList.toggle("active", mode === "instruct");
+
+  const specs = [
+    { key: "bele", title: "Belebele-TR Okuma Anlama (n=900)", dir: "↑ yüksek iyi", max: 35, ref: 25, fmt: v => `${v.toFixed(2)}%` },
+    { key: "arc",  title: "ARC-TR Fen Soruları (n=1.172)", dir: "↑ yüksek iyi", max: 28, ref: 25, fmt: v => `${v.toFixed(2)}%` },
+    { key: "hb",   title: "HakemBench v1.0 Genel Doğruluk (n=4.275)", dir: "↑ yüksek iyi", max: 45, ref: null, fmt: v => `${v.toFixed(2)}%` },
+    { key: "ece",  title: "HakemBench Noul Kalibrasyon Hatası (ECE)", dir: "↓ düşük iyi", max: 0.28, ref: null, fmt: v => v.toFixed(3) },
+  ];
+
+  const grid = document.getElementById("metricGrid");
+  grid.innerHTML = "";
+  specs.forEach(s => {
+    const box = document.createElement("div");
+    box.className = "chart-box";
+    box.innerHTML = `<div class="chart-title"><span>${s.title}</span><span class="dir-badge">${s.dir}</span></div>`;
+    ds.models.forEach(m => {
+      const pct = Math.min(100, (m[s.key] / s.max) * 100);
+      const refHtml = s.ref !== null ? `<div class="bar-ref" style="left:${(s.ref / s.max) * 100}%;" title="Rastgele taban (${s.ref}%)"></div>` : "";
+      const row = document.createElement("div");
+      row.className = "bar-row";
+      row.innerHTML = `
+        <span>${m.name}</span>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${pct}%;background:${m.color};"></div>
+          ${refHtml}
+        </div>
+        <span class="bar-val">${s.fmt(m[s.key])}</span>
+      `;
+      box.appendChild(row);
+    });
+    grid.appendChild(box);
+  });
+}
+
+document.getElementById("btnBase").addEventListener("click", () => renderMetrics("base"));
+document.getElementById("btnInst").addEventListener("click", () => renderMetrics("instruct"));
+renderMetrics("base");
+</script>
+</body>
+</html>
