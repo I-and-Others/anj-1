@@ -24,6 +24,18 @@ from anj.data.dataset import MemmapTokenDataset
 from anj.models import BlockMDLMModel, ClassicARModel, ModelConfig
 
 
+def has_native_bf16(device_index: int = 0) -> bool:
+    """Return True only when the CUDA device has hardware BF16 Tensor Cores (SM 8.0+).
+
+    Avoids PyTorch's emulated BF16 fallback on Turing GPUs such as Tesla T4 (SM 7.5),
+    which reports True under ``is_bf16_supported(including_emulation=True)``.
+    """
+    if not torch.cuda.is_available():
+        return False
+    major, _ = torch.cuda.get_device_capability(device_index)
+    return major >= 8 and bool(torch.cuda.is_bf16_supported())
+
+
 def recommend_batch_config(
     model_cfg: ModelConfig,
     vram_gb: float,
@@ -69,11 +81,16 @@ def recommend_batch_config(
         else:
             micro = min(16, per_rank_effective)
     else:
-        # 16 GB class (RTX 5060 Ti / T4)
-        micro = min(
-            32 if not is_diffusion else (8 if (is_complex or is_tucker) else 16),
-            per_rank_effective,
-        )
+        # 16 GB class (RTX 5060 Ti / Tesla T4 14.6 GiB usable).
+        # T4 (SM 7.5) lacks FlashAttention-2 so SDPA materializes larger attention tensors;
+        # cap micro-batch at 8 for diffusion models when usable VRAM < 15.5 GB.
+        is_tight_16g = vram_gb < 15.5
+        if not is_diffusion:
+            micro = min(32 if not is_tight_16g else 16, per_rank_effective)
+        elif is_complex or is_tucker or is_tight_16g:
+            micro = min(8, per_rank_effective)
+        else:
+            micro = min(16, per_rank_effective)
 
     # Scale down cleanly for longer sequence lengths.
     if seq_len > 512:
@@ -221,8 +238,9 @@ class Trainer:
         else:
             self.device = torch.device("cpu")
 
+        dev_idx = self.local_rank if (self.is_ddp and self.device.type == "cuda") else 0
         self.use_bf16 = bool(
-            train_cfg.bf16 and self.device.type == "cuda" and torch.cuda.is_bf16_supported()
+            train_cfg.bf16 and self.device.type == "cuda" and has_native_bf16(dev_idx)
         )
         self.use_fp16 = bool(
             train_cfg.bf16 and self.device.type == "cuda" and not self.use_bf16

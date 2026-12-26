@@ -138,7 +138,8 @@ def test_attn_complex_50_step_overfit() -> None:
 @pytest.mark.parametrize("cfg_path", ["configs/model_block_mdlm.yaml", "configs/model_attn_complex.yaml"])
 def test_recommend_batch_ddp_preserves_global_effective_batch(world_size: int, cfg_path: str) -> None:
     cfg = ModelConfig.from_yaml(cfg_path)
-    bs, ga = recommend_batch_config(cfg, vram_gb=15.0, seq_len=512, effective_batch_seqs=64, world_size=world_size)
+    bs, ga = recommend_batch_config(cfg, vram_gb=14.6, seq_len=512, effective_batch_seqs=64, world_size=world_size)
+    assert bs <= 8
     assert bs * ga * world_size == 64
 
 
