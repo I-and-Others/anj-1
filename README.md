@@ -9,7 +9,7 @@
 
 **Organization:** I&Others  
 **Hugging Face Namespace:** `i-and-others`  
-**Interactive Architecture Visualizer:** **[`reports/anj1_interactive.html`](reports/anj1_interactive.html)** *(download & open locally, or enable GitHub Pages to view live animated Classic AR vs. Block MDLM + WFC Backtracking, clickable attention masks, Tucker 3D core, and Quantum Phase wave interference!)*  
+**Interactive Architecture Visualizer (Live):** **[`i-and-others.github.io/anj-1/reports/anj1_interactive.html`](https://i-and-others.github.io/anj-1/reports/anj1_interactive.html)** *(live animated Classic AR vs. Block MDLM + WFC Backtracking, clickable attention masks, Tucker 3D core, and Quantum Phase wave interference!)*  
 **Full Research Report:** **[`reports/final_report.md`](reports/final_report.md)**  
 **Roadmap (`ANJ-1.1` → `ANJ-2`):** **[`docs/ROADMAP.md`](docs/ROADMAP.md)**  
 **Compute Grant Guide:** **[`docs/COMPUTE_GRANTS.md`](docs/COMPUTE_GRANTS.md)**
