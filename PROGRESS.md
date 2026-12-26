@@ -7,7 +7,8 @@
 | 2026-12-24 | Phase 1B: Decontamination & Val Audit | Done | `6064e8f` | Audited `val.bin` (500/500 Turkish, 0 short/noisy) + scanned all 1B tokens vs HakemBench & 7 TR-Eval datasets; removed 84 contaminated spans (208,576 tok, 0.021%); post-clean audit 0/9,030 hits (0.000%) |
 | 2026-12-25 | Phase 2: Baseline 50M Models (`classic_ar` & `block_mdlm`) | Done (`block_mdlm` 200M PoC) | `a57825b` | Exact param parity `50,148,864` each; `pytest` 15/15; `block_mdlm_poc_200m` finished (exit 0, 2h49m, `val_loss=5.2557`, `val_ppl=191.66`, readable Turkish verified) |
 | 2026-12-25 | Phase 3: WFC + Backtracking Inference Engine | Done | `4af9022` | `wfc_solver.py`, `visualizer.py` (Rich + HTML), `demo_wfc.py`, `test_wfc.py`; `pytest` 20/20; live benchmark shows backtracking fires (2–16/64 tok) and `wfc_backtrack_rp` raises unique ratio to `0.75–0.84` |
-| 2026-12-26 | Phase 4: Experimental Motors & Colab Runner | Done (4/4 1B Completed) | pending | All 4×1B A100-40GB runs complete (`classic_ar`: `3.3257`, `block_mdlm`: `4.7708`, `tucker_3d`: `4.7808`, `quantum_phase`: `4.8031`); ready for Phase 5 local eval/SFT |
+| 2026-12-26 | Phase 4: Experimental Motors & Colab Runner | Done (4/4 1B Completed) | `927170f` | All 4×1B A100-40GB runs complete (`classic_ar`: `3.3257`, `block_mdlm`: `4.7708`, `tucker_3d`: `4.7808`, `quantum_phase`: `4.8031`); all 4 `best.pt` verified locally (`strict=True`) |
+| 2026-12-26 | Phase 5: Benchmarks, WFC 1B, SFT & Report | Done | pending | Full `TR-Eval` (`belebele_tr`, `arc_tr`), pure zero-shot `HakemBench v1.0` (`n=4,275`, 0% training), 1B WFC demos, `ANJ-1-Instruct` SFT (AR + MDLM), charts + `reports/final_report.md` |
 | 2026-12-25 | Phase 5: SFT & External Eval Prep | Code & Tests Done | pending | `sft.py` (assistant-only masking + `DecisionHeadModel`), read-only `HakemBenchAdapter` (Brier/ECE) & `TREvalAdapter`, updated open-science `README.md`; `pytest` 32/32 |
 
 ## Environment Verification (`scripts/check_env.py`)
@@ -106,5 +107,23 @@
 
 *(\*Trainer's raw `avg_tok_per_sec=123,816.3` divided total `1B` tokens by only the resumed segment `8,076.6s` (`12,518` steps = `410.2M` tokens). True steady-state throughput is `~50.8k tok/s`, ~`5.5h` total.)*
 
+## Phase 5 Final Results (Local RTX 5060 Ti, `0 CU`)
+- **Checkpoint verification (`strict=True`):** all 4 `best.pt` loaded cleanly with exact param counts and `best_val_loss`.
+- **1B WFC + Backtracking Demo (`logs/phase5_generation_1b.json`):** `wfc_backtrack_rp` slashed bigram repetition (`0.56→0.00`, `0.30→0.00` on `block_mdlm_1b`; `0.43→0.11`, `0.10→0.00` on `quantum_phase_1b`).
+- **`TR-Eval` Zero-Shot (`logs/treval_results.json`, `belebele_tr` n=900, `arc_tr` n=1,172):**
+  - `classic_ar_1b`: `belebele_tr` `acc_norm=26.89%` (`raw=29.44%`), `arc_tr` `acc_norm=21.25%`
+  - `block_mdlm_1b`: `belebele_tr` **`acc_norm=30.56%`** (`raw=28.67%`), `arc_tr` `acc_norm=22.10%`
+  - `tucker_3d_1b`: `belebele_tr` `acc_norm=29.11%`, `arc_tr` **`acc_norm=22.95%`**
+  - `quantum_phase_1b`: `belebele_tr` `acc_norm=28.89%`, `arc_tr` `acc_norm=22.35%`
+- **`HakemBench v1.0` Pure Zero-Shot (`logs/hakembench_zeroshot.json`, `n=4,275`, 0% benchmark training):**
+  - `classic_ar_1b`: overall **`38.71%`**, `noul` `acc=55.69% brier=0.6151 ece=0.2008`, `score=26.29%`, `choice=12.50%`
+  - `block_mdlm_1b`: overall `34.11%`, `noul` `brier=0.5237 ece=0.1478`, `score` **`29.68%` (`ece=0.0973`)**, `choice=50.31%`
+  - `tucker_3d_1b`: overall `33.43%`, `noul` **`brier=0.5173`** `ece=0.1411`, `score=25.32%`, `choice=49.38%`
+  - `quantum_phase_1b`: overall **`36.28%`**, `noul` `brier=0.5177` **`ece=0.1364`**, `score=27.74%`, `choice` **`61.88%`**
+- **`ANJ-1-Instruct` SFT (`logs/sft_results.json`, 8K pairs, 2 epochs, `4m37s`):**
+  - `classic_ar_1b`: `2.8519 → 2.2641`; `block_mdlm_1b`: `4.1788 → 3.9555`
+  - Saved `checkpoints/anj-1-instruct-classic_ar_1b/best.pt` and `checkpoints/anj-1-instruct-block_mdlm_1b/best.pt`
+- **Charts & Report:** `reports/phase4_comparison.png`, `reports/phase5_benchmarks.png`, `reports/final_report.md`.
+
 ## Next Step
-- Phase 5 locally on RTX 5060 Ti (`0 CU`): download the 4 `best.pt` checkpoints from Drive into `checkpoints/<run_name>/best.pt`, run `ANJ-1-Instruct` SFT, `ANJ-1-Karar` + `HakemBench`, `TR-Eval`, WFC comparisons, and publish final report + HF model cards.
+- Publish weights + model cards to Hugging Face (`i-and-others`), run HakemBench probe robustness sets (permutation/paraphrase), and plan `ANJ-2` (150M–250M scale with winning diffusion + optional attention-only complex-phase hybrid).
