@@ -124,6 +124,20 @@ pytest -v
 - **Interactive WFC & Architecture Visualizer:** [`reports/anj1_interactive.html`](reports/anj1_interactive.html)
 - **CLI Side-by-Side Tester:** `python scripts/ask_all.py` (Base) or `python scripts/ask_all.py --instruct` (SFT v2)
 
+## Citation
+
+Authors: **Muhammet Arslan**, **Umut Yanık** (`I&Others`). See also [`CITATION.cff`](CITATION.cff).
+
+```bibtex
+@misc{anj1_2026,
+  title        = {ANJ-1: Matched 50M Turkish Block-Diffusion and Experimental Architecture Comparisons},
+  author       = {Arslan, Muhammet and Yan{\i}k, Umut},
+  year         = {2026},
+  howpublished = {I\&Others, GitHub and Hugging Face},
+  url          = {https://github.com/I-and-Others/anj-1}
+}
+```
+
 ## License
 
 Licensed under [MITNC-1.0](LICENSE). Copyright (c) 2026 I&Others.

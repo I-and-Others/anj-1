@@ -129,6 +129,20 @@ library_name: pytorch
 ## Support Open Turkish AI Research
 [![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/iandothers)
 
+## Citation
+
+Authors: **Muhammet Arslan**, **Umut Yanık** (`I&Others`).
+
+```bibtex
+@misc{{anj1_2026,
+  title        = {{ANJ-1: Matched 50M Turkish Block-Diffusion and Experimental Architecture Comparisons}},
+  author       = {{Arslan, Muhammet and Yan{{\\i}}k, Umut}},
+  year         = {{2026}},
+  howpublished = {{I\\&Others, GitHub and Hugging Face}},
+  url          = {{https://github.com/I-and-Others/anj-1}}
+}}
+```
+
 ## License
 Licensed under **MITNC-1.0** (`LicenseRef-MITNC-1.0`). Copyright (c) 2026 I&Others. See `LICENSE`.
 """
@@ -137,6 +151,7 @@ Licensed under **MITNC-1.0** (`LicenseRef-MITNC-1.0`). Copyright (c) 2026 I&Othe
 def main() -> None:
     parser = argparse.ArgumentParser(description="Upload ANJ-1 models to Hugging Face (i-and-others).")
     parser.add_argument("--dry-run", action="store_true", help="Generate cards and verify files without uploading.")
+    parser.add_argument("--cards-only", action="store_true", help="Update only README.md model cards on Hugging Face.")
     args = parser.parse_args()
 
     tok_path = REPO_ROOT / "data" / "tokenizer" / "tokenizer.json"
@@ -157,6 +172,20 @@ def main() -> None:
 
     api = HfApi(token=token)
     for m in MODELS:
+        if args.cards_only:
+            print(f"\n=== UPDATING MODEL CARD {m['repo_id']} ===", flush=True)
+            with tempfile.TemporaryDirectory() as tmp:
+                readme_path = Path(tmp) / "README.md"
+                readme_path.write_text(render_model_card(m), encoding="utf-8")
+                api.upload_file(
+                    path_or_fileobj=str(readme_path),
+                    path_in_repo="README.md",
+                    repo_id=m["repo_id"],
+                    commit_message="docs: add citation to model card",
+                )
+            print(f"[DONE] https://huggingface.co/{m['repo_id']}", flush=True)
+            continue
+
         ckpt_path = REPO_ROOT / "checkpoints" / m["run_name"] / "best.pt"
         if not ckpt_path.exists():
             raise FileNotFoundError(f"Missing checkpoint: {ckpt_path}")
