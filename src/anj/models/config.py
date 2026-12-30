@@ -35,6 +35,11 @@ class ModelConfig:
     use_complex_attn: bool = False
     use_tucker_3d: bool = False
     tucker_rank: int = 128
+    # ANJ-1.2 geometric ablations
+    use_liere: bool = False
+    liere_block_dim: int = 4
+    use_lorentz_heads: bool = False
+    n_lorentz_heads: int = 4
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

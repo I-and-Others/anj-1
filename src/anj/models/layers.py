@@ -74,6 +74,62 @@ def apply_rope(
     return q_rot, k_rot
 
 
+class LieRotaryEmbedding(nn.Module):
+    """Block-diagonal SO(b) Lie-group rotational positional encoding (LieRE).
+
+    Parameterizes skew-symmetric Lie algebra generators ``A in so(b)`` per head
+    and builds orthogonal group elements ``R(p) = exp(p * A)`` in FP32 via binary
+    matrix doubling so ``R(p)^T R(q) = R(q - p)`` holds exactly with KV caching.
+    """
+
+    def __init__(self, n_heads: int, head_dim: int, block_dim: int = 4, init_scale: float = 0.05) -> None:
+        super().__init__()
+        if head_dim % block_dim != 0:
+            raise ValueError(f"head_dim ({head_dim}) must be divisible by block_dim ({block_dim})")
+        self.n_heads = n_heads
+        self.head_dim = head_dim
+        self.block_dim = block_dim
+        self.n_blocks = head_dim // block_dim
+        # Skew-symmetric generator raw parameters; projected via 0.5 * (raw - raw^T).
+        self.raw_gen = nn.Parameter(
+            torch.randn(n_heads, self.n_blocks, block_dim, block_dim) * init_scale
+        )
+
+    def build_tables(self, max_pos: int, device: torch.device) -> torch.Tensor:
+        """Return rotation matrices of shape ``(max_pos + 1, H, n_blocks, b, b)`` in FP32."""
+        needed = max(1, max_pos + 1)
+        with torch.amp.autocast(device_type=device.type, enabled=False):
+            raw = self.raw_gen.float()
+            skew = 0.5 * (raw - raw.transpose(-1, -2))
+            step_rot = torch.matrix_exp(skew)  # (H, n_blocks, b, b)
+
+            eye = torch.eye(self.block_dim, device=device, dtype=torch.float32).view(
+                1, 1, self.block_dim, self.block_dim
+            ).expand_as(step_rot)
+            table = eye.unsqueeze(0)  # (1, H, n_blocks, b, b)
+            cur = step_rot
+            while table.size(0) < needed:
+                composed = torch.matmul(cur.unsqueeze(0), table)
+                table = torch.cat([table, composed], dim=0)
+                cur = torch.matmul(cur, cur)
+            return table[:needed]
+
+    def rotate_qk(
+        self,
+        q: torch.Tensor,
+        k: torch.Tensor,
+        positions: torch.Tensor,
+        table: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        bsz, n_heads, seq_len, _ = q.shape
+        r_mat = table[positions].to(q.dtype)  # (T, H, n_blocks, b, b)
+        q_b = q.view(bsz, n_heads, seq_len, self.n_blocks, self.block_dim)
+        k_b = k.view(bsz, n_heads, seq_len, self.n_blocks, self.block_dim)
+        q_rot = torch.einsum("bhtng,thnkg->bhtnk", q_b, r_mat).reshape(bsz, n_heads, seq_len, self.head_dim)
+        k_rot = torch.einsum("bhtng,thnkg->bhtnk", k_b, r_mat).reshape(bsz, n_heads, seq_len, self.head_dim)
+        return q_rot, k_rot
+
+
 class ComplexLinear(nn.Module):
     """Complex-valued linear projection using paired real/imaginary bf16 matrices.
 
@@ -214,6 +270,57 @@ class MultiHeadAttention(nn.Module):
             self.v_proj = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
             self.o_proj = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
 
+        self.use_lorentz_heads = bool(cfg.use_lorentz_heads)
+        self.n_lorentz_heads = min(max(0, int(cfg.n_lorentz_heads)), self.n_heads) if self.use_lorentz_heads else 0
+        if self.n_lorentz_heads > 0:
+            # softplus(-1.25) ~ 0.25 initial negative curvature per hyperbolic head.
+            self.lorentz_raw_c = nn.Parameter(torch.full((self.n_lorentz_heads,), -1.25))
+
+    def _apply_lorentz_sdpa_embed(
+        self,
+        q: torch.Tensor,
+        k: torch.Tensor,
+        v: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Lift hyperbolic heads onto Lorentz hyperboloid for exact fused SDPA scoring.
+
+        Lorentz inner product ``<q, k>_L = u_q . u_k - t_q t_k`` with ``t = sqrt(1/c + ||u||^2)``
+        equals a standard dot product of ``[u_q, -t_q]`` and ``[u_k, t_k]``.
+        Padded to ``head_dim + 8`` for Tensor Core alignment.
+        """
+        bsz, n_heads, q_len, dim = q.shape
+        k_len = k.shape[2]
+        n_euc = n_heads - self.n_lorentz_heads
+        pad_tail = 7  # 1 timelike coord + 7 zero pad -> head_dim + 8 (multiple of 8)
+        aug_dim = dim + 8
+        scale_fix = math.sqrt(aug_dim / dim)
+
+        with torch.amp.autocast(device_type=q.device.type, enabled=False):
+            c = F.softplus(self.lorentz_raw_c.float()).clamp(min=0.05, max=2.0).view(1, -1, 1, 1)
+            q_hyp = q[:, n_euc:].float()
+            k_hyp = k[:, n_euc:].float()
+            t_q = torch.sqrt((1.0 / c) + (q_hyp * q_hyp).sum(dim=-1, keepdim=True))
+            t_k = torch.sqrt((1.0 / c) + (k_hyp * k_hyp).sum(dim=-1, keepdim=True))
+            zeros_hq = torch.zeros((bsz, self.n_lorentz_heads, q_len, pad_tail), device=q.device, dtype=torch.float32)
+            zeros_hk = torch.zeros((bsz, self.n_lorentz_heads, k_len, pad_tail), device=k.device, dtype=torch.float32)
+            q_hyp_aug = torch.cat([q_hyp, -t_q, zeros_hq], dim=-1) * scale_fix
+            k_hyp_aug = torch.cat([k_hyp, t_k, zeros_hk], dim=-1)
+
+        if n_euc > 0:
+            zeros_eq = torch.zeros((bsz, n_euc, q_len, 8), device=q.device, dtype=q.dtype)
+            zeros_ek = torch.zeros((bsz, n_euc, k_len, 8), device=k.device, dtype=k.dtype)
+            q_euc_aug = torch.cat([q[:, :n_euc] * scale_fix, zeros_eq], dim=-1)
+            k_euc_aug = torch.cat([k[:, :n_euc], zeros_ek], dim=-1)
+            q_out = torch.cat([q_euc_aug, q_hyp_aug.to(q.dtype)], dim=1)
+            k_out = torch.cat([k_euc_aug, k_hyp_aug.to(k.dtype)], dim=1)
+        else:
+            q_out = q_hyp_aug.to(q.dtype)
+            k_out = k_hyp_aug.to(k.dtype)
+
+        zeros_v = torch.zeros((bsz, n_heads, k_len, 8), device=v.device, dtype=v.dtype)
+        v_out = torch.cat([v, zeros_v], dim=-1)
+        return q_out, k_out, v_out
+
     def forward(
         self,
         x: torch.Tensor,
@@ -223,13 +330,19 @@ class MultiHeadAttention(nn.Module):
         is_causal: bool = False,
         kv_cache: tuple[torch.Tensor, torch.Tensor] | None = None,
         return_kv: bool = False,
+        liere: LieRotaryEmbedding | None = None,
+        liere_table: torch.Tensor | None = None,
+        positions: torch.Tensor | None = None,
     ) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor] | None]:
         bsz, seq_len, dim = x.shape
         q = self.q_proj(x).view(bsz, seq_len, self.n_heads, self.head_dim).transpose(1, 2)
         k = self.k_proj(x).view(bsz, seq_len, self.n_heads, self.head_dim).transpose(1, 2)
         v = self.v_proj(x).view(bsz, seq_len, self.n_heads, self.head_dim).transpose(1, 2)
 
-        q, k = apply_rope(q, k, cos, sin)
+        if liere is not None and liere_table is not None and positions is not None:
+            q, k = liere.rotate_qk(q, k, positions, liere_table)
+        else:
+            q, k = apply_rope(q, k, cos, sin)
 
         if kv_cache is not None:
             k_prev, v_prev = kv_cache
@@ -238,17 +351,25 @@ class MultiHeadAttention(nn.Module):
         else:
             k_all, v_all = k, v
 
+        if self.n_lorentz_heads > 0:
+            q_sdpa, k_sdpa, v_sdpa = self._apply_lorentz_sdpa_embed(q, k_all, v_all)
+        else:
+            q_sdpa, k_sdpa, v_sdpa = q, k_all, v_all
+
         drop_p = self.dropout if self.training else 0.0
         if attn_mask is not None:
-            if attn_mask.dtype != torch.bool and attn_mask.dtype != q.dtype:
-                attn_mask = attn_mask.to(q.dtype)
+            if attn_mask.dtype != torch.bool and attn_mask.dtype != q_sdpa.dtype:
+                attn_mask = attn_mask.to(q_sdpa.dtype)
             out = F.scaled_dot_product_attention(
-                q, k_all, v_all, attn_mask=attn_mask, dropout_p=drop_p, is_causal=False
+                q_sdpa, k_sdpa, v_sdpa, attn_mask=attn_mask, dropout_p=drop_p, is_causal=False
             )
         else:
             out = F.scaled_dot_product_attention(
-                q, k_all, v_all, dropout_p=drop_p, is_causal=is_causal
+                q_sdpa, k_sdpa, v_sdpa, dropout_p=drop_p, is_causal=is_causal
             )
+
+        if self.n_lorentz_heads > 0:
+            out = out[..., : self.head_dim]
 
         out = out.transpose(1, 2).contiguous().view(bsz, seq_len, dim)
         out = self.o_proj(out)
@@ -286,6 +407,9 @@ class TransformerBlock(nn.Module):
         is_causal: bool = False,
         kv_cache: tuple[torch.Tensor, torch.Tensor] | None = None,
         return_kv: bool = False,
+        liere: LieRotaryEmbedding | None = None,
+        liere_table: torch.Tensor | None = None,
+        positions: torch.Tensor | None = None,
     ) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor] | None]:
         h, new_kv = self.attn(
             self.norm1(x),
@@ -295,6 +419,9 @@ class TransformerBlock(nn.Module):
             is_causal=is_causal,
             kv_cache=kv_cache,
             return_kv=return_kv,
+            liere=liere,
+            liere_table=liere_table,
+            positions=positions,
         )
         x = x + self.drop(h)
         x = x + self.drop(self.ffn(self.norm2(x)))

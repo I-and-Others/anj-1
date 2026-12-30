@@ -23,6 +23,8 @@ import yaml
 from anj.data.dataset import MemmapTokenDataset
 from anj.models import BlockMDLMModel, ClassicARModel, ModelConfig
 
+from .muon import Muon
+
 
 def has_native_bf16(device_index: int = 0) -> bool:
     """Return True only when the CUDA device has hardware BF16 Tensor Cores (SM 8.0+).
@@ -134,6 +136,7 @@ class TrainConfig:
     bf16: bool = True
     compile_model: bool = False
     device: str = "cuda"
+    optimizer: str = "adamw"  # "adamw" | "muon"
     max_wall_seconds: float | None = None
     on_checkpoint_saved: str | None = None
 
@@ -192,15 +195,25 @@ def _append_jsonl(path: str | Path, payload: dict[str, Any]) -> None:
         fh.write(json.dumps(payload, ensure_ascii=False) + "\n")
 
 
-def model_variant_name(cfg: ModelConfig) -> str:
-    """Return canonical experiment variant name from ModelConfig flags."""
+def model_variant_name(cfg: ModelConfig, optimizer_name: str = "adamw") -> str:
+    """Return canonical experiment variant name from ModelConfig and optimizer flags."""
     if cfg.use_complex_phase:
-        return "complex_phase"
-    if cfg.use_complex_attn:
-        return "attn_complex"
-    if cfg.use_tucker_3d:
-        return "tucker_3d"
-    return cfg.arch
+        base = "complex_phase"
+    elif cfg.use_complex_attn and cfg.use_lorentz_heads:
+        base = "multigeom_mdlm"
+    elif cfg.use_complex_attn:
+        base = "attn_complex"
+    elif cfg.use_lorentz_heads:
+        base = "lorentz_mdlm"
+    elif cfg.use_liere:
+        base = "liere_mdlm"
+    elif cfg.use_tucker_3d:
+        base = "tucker_3d"
+    else:
+        base = cfg.arch
+    if optimizer_name == "muon" and base == "block_mdlm":
+        return "muon_mdlm"
+    return f"{base}_muon" if optimizer_name == "muon" else base
 
 
 def init_distributed_from_env() -> tuple[int, int, int, bool]:
@@ -267,19 +280,55 @@ class Trainer:
             model_for_run = DDP(model_for_run, device_ids=device_ids, find_unused_parameters=False)
         self.model = model_for_run
 
-        decay_params = [p for _, p in self.raw_model.named_parameters() if p.requires_grad and p.ndim >= 2]
-        nodecay_params = [p for _, p in self.raw_model.named_parameters() if p.requires_grad and p.ndim < 2]
-        optim_groups = [
-            {"params": decay_params, "weight_decay": train_cfg.weight_decay},
-            {"params": nodecay_params, "weight_decay": 0.0},
-        ]
         use_fused = self.device.type == "cuda"
-        self.optimizer = torch.optim.AdamW(
-            optim_groups,
-            lr=train_cfg.lr,
-            betas=(train_cfg.beta1, train_cfg.beta2),
-            fused=use_fused,
-        )
+        self.optimizer_name = str(train_cfg.optimizer).lower()
+        self.muon_optimizer: Muon | None = None
+
+        if self.optimizer_name == "muon":
+            # Apply Muon only to 2D hidden block weight matrices; keep AdamW for embeddings, lm_head, and 1D params.
+            muon_params = []
+            adam_decay = []
+            adam_nodecay = []
+            seen_ids: set[int] = set()
+            for name, p in self.raw_model.named_parameters():
+                if not p.requires_grad or id(p) in seen_ids:
+                    continue
+                seen_ids.add(id(p))
+                is_hidden_2d = p.ndim == 2 and name.startswith("blocks.")
+                if is_hidden_2d:
+                    muon_params.append(p)
+                elif p.ndim >= 2:
+                    adam_decay.append(p)
+                else:
+                    adam_nodecay.append(p)
+            self.optimizer = torch.optim.AdamW(
+                [
+                    {"params": adam_decay, "weight_decay": train_cfg.weight_decay},
+                    {"params": adam_nodecay, "weight_decay": 0.0},
+                ],
+                lr=train_cfg.lr,
+                betas=(train_cfg.beta1, train_cfg.beta2),
+                fused=use_fused,
+            )
+            self.muon_optimizer = Muon(
+                muon_params,
+                lr=train_cfg.lr,
+                momentum=0.95,
+                weight_decay=train_cfg.weight_decay,
+            )
+        else:
+            decay_params = [p for _, p in self.raw_model.named_parameters() if p.requires_grad and p.ndim >= 2]
+            nodecay_params = [p for _, p in self.raw_model.named_parameters() if p.requires_grad and p.ndim < 2]
+            optim_groups = [
+                {"params": decay_params, "weight_decay": train_cfg.weight_decay},
+                {"params": nodecay_params, "weight_decay": 0.0},
+            ]
+            self.optimizer = torch.optim.AdamW(
+                optim_groups,
+                lr=train_cfg.lr,
+                betas=(train_cfg.beta1, train_cfg.beta2),
+                fused=use_fused,
+            )
 
         self.tokens_per_step = (
             train_cfg.batch_size * train_cfg.grad_accum * self.world_size * train_cfg.seq_len
@@ -409,6 +458,7 @@ class Trainer:
         payload = {
             "model_state": self.raw_model.state_dict(),
             "optimizer_state": self.optimizer.state_dict(),
+            "muon_state": self.muon_optimizer.state_dict() if self.muon_optimizer is not None else None,
             "scaler_state": self.scaler.state_dict() if self.use_fp16 else None,
             "model_cfg": self.model_cfg.to_dict(),
             "train_cfg": self.train_cfg.to_dict(),
@@ -428,6 +478,8 @@ class Trainer:
         ckpt = torch.load(path, map_location=self.device, weights_only=False)
         self.raw_model.load_state_dict(ckpt["model_state"])
         self.optimizer.load_state_dict(ckpt["optimizer_state"])
+        if self.muon_optimizer is not None and ckpt.get("muon_state") is not None:
+            self.muon_optimizer.load_state_dict(ckpt["muon_state"])
         if self.use_fp16 and ckpt.get("scaler_state") is not None:
             self.scaler.load_state_dict(ckpt["scaler_state"])
         self.step = int(ckpt["step"])
@@ -464,11 +516,11 @@ class Trainer:
         if self.device.type == "cuda":
             torch.cuda.reset_peak_memory_stats(self.device)
 
-        variant = model_variant_name(self.model_cfg)
+        variant = model_variant_name(self.model_cfg, optimizer_name=self.optimizer_name)
         amp_label = "bf16" if self.use_bf16 else ("fp16" if self.use_fp16 else "fp32")
         if self.is_main:
             print(
-                f"[INIT] run={self.train_cfg.run_name} variant={variant} seed={self.train_cfg.seed} "
+                f"[INIT] run={self.train_cfg.run_name} variant={variant} opt={self.optimizer_name} seed={self.train_cfg.seed} "
                 f"params={self.param_count:,} amp={amp_label} world_size={self.world_size} "
                 f"bs={self.train_cfg.batch_size} ga={self.train_cfg.grad_accum} "
                 f"tok/step={self.tokens_per_step:,} total_steps={self.total_steps:,}",
@@ -512,8 +564,13 @@ class Trainer:
             )
             for pg in self.optimizer.param_groups:
                 pg["lr"] = lr
+            if self.muon_optimizer is not None:
+                for pg in self.muon_optimizer.param_groups:
+                    pg["lr"] = lr
 
             self.optimizer.zero_grad(set_to_none=True)
+            if self.muon_optimizer is not None:
+                self.muon_optimizer.zero_grad(set_to_none=True)
             step_loss = 0.0
             step_ce = 0.0
 
@@ -547,10 +604,14 @@ class Trainer:
                 step_ce += float(ce.item()) / float(self.train_cfg.grad_accum)
 
             self.scaler.unscale_(self.optimizer)
+            if self.muon_optimizer is not None:
+                self.scaler.unscale_(self.muon_optimizer)
             grad_norm = float(
                 torch.nn.utils.clip_grad_norm_(self.raw_model.parameters(), self.train_cfg.grad_clip).item()
             )
             self.scaler.step(self.optimizer)
+            if self.muon_optimizer is not None:
+                self.scaler.step(self.muon_optimizer)
             self.scaler.update()
 
             self.step += 1
@@ -622,6 +683,7 @@ class Trainer:
             "run_name": self.train_cfg.run_name,
             "arch": self.model_cfg.arch,
             "variant": variant,
+            "optimizer": self.optimizer_name,
             "seed": self.train_cfg.seed,
             "amp_dtype": amp_label,
             "world_size": self.world_size,

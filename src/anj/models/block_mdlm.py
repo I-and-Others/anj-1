@@ -8,6 +8,7 @@ import torch.nn.functional as F
 
 from .config import ModelConfig
 from .layers import (
+    LieRotaryEmbedding,
     RMSNorm,
     RotaryEmbedding,
     TransformerBlock,
@@ -34,6 +35,15 @@ class BlockMDLMModel(nn.Module):
             head_dim=cfg.d_model // cfg.n_heads,
             max_seq_len=cfg.max_seq_len,
             theta=cfg.rope_theta,
+        )
+        self.liere = (
+            LieRotaryEmbedding(
+                n_heads=cfg.n_heads,
+                head_dim=cfg.d_model // cfg.n_heads,
+                block_dim=cfg.liere_block_dim,
+            )
+            if cfg.use_liere
+            else None
         )
         self.blocks = nn.ModuleList([TransformerBlock(cfg) for _ in range(cfg.n_layers)])
         self.norm_f = RMSNorm(cfg.d_model, eps=cfg.norm_eps)
@@ -117,10 +127,20 @@ class BlockMDLMModel(nn.Module):
         pos_half = torch.arange(seq_len, device=device)
         positions = torch.cat([pos_half, pos_half], dim=0)
         cos, sin = self.rope.get(positions, dtype=x.dtype)
+        liere_table = self.liere.build_tables(seq_len - 1, device) if self.liere is not None else None
         attn_mask = self._get_train_mask(seq_len, device)
 
         for block in self.blocks:
-            x, _ = block(x, cos=cos, sin=sin, attn_mask=attn_mask, is_causal=False)
+            x, _ = block(
+                x,
+                cos=cos,
+                sin=sin,
+                attn_mask=attn_mask,
+                is_causal=False,
+                liere=self.liere,
+                liere_table=liere_table,
+                positions=positions,
+            )
 
         noisy_hidden = self.norm_f(x[:, seq_len:, :])
         logits = self.lm_head(noisy_hidden)
@@ -170,6 +190,7 @@ class BlockMDLMModel(nn.Module):
         x = self.tok_emb(block_tokens)
         positions = torch.arange(start_pos, start_pos + blk_len, device=device)
         cos, sin = self.rope.get(positions, dtype=x.dtype)
+        liere_table = self.liere.build_tables(start_pos + blk_len - 1, device) if self.liere is not None else None
 
         new_caches: list[tuple[torch.Tensor, torch.Tensor] | None] = []
         for i, block in enumerate(self.blocks):
@@ -182,6 +203,9 @@ class BlockMDLMModel(nn.Module):
                 is_causal=False,
                 kv_cache=layer_cache,
                 return_kv=update_cache,
+                liere=self.liere,
+                liere_table=liere_table,
+                positions=positions,
             )
             if update_cache:
                 new_caches.append(new_kv)

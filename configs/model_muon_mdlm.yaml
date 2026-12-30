@@ -1,0 +1,58 @@
+# ANJ-1.2 Muon (Information-Geometry / Manifold Preconditioning) Block-MDLM (50,148,864 params).
+# Identical architecture to block_mdlm; applies Newton-Schulz orthogonalized momentum to 2D hidden weights.
+
+model:
+  arch: "block_mdlm"
+  name: "anj-1.2-muon-mdlm-50m"
+  vocab_size: 16384
+  d_model: 512
+  n_heads: 8
+  n_layers: 13
+  d_ff: 1408
+  max_seq_len: 512
+  block_size: 32
+  norm_eps: 1.0e-5
+  rope_theta: 10000.0
+  dropout: 0.0
+  tie_embeddings: true
+  mask_token_id: 3
+  pad_token_id: 0
+  min_mask_ratio: 0.05
+  max_mask_ratio: 1.0
+  loss_weighting: "uniform"
+  use_complex_phase: false
+  use_complex_attn: false
+  use_tucker_3d: false
+  tucker_rank: 64
+  use_liere: false
+  liere_block_dim: 4
+  use_lorentz_heads: false
+  n_lorentz_heads: 0
+
+train:
+  run_name: "muon_mdlm_s42_200m"
+  shards_dir: "data/shards"
+  val_path: "data/shards/val.bin"
+  output_dir: "checkpoints/muon_mdlm_s42_200m"
+  runs_jsonl: "experiments/runs.jsonl"
+  seq_len: 512
+  batch_size: 8
+  grad_accum: 4
+  total_tokens: 200000000
+  lr: 6.0e-4
+  min_lr_ratio: 0.1
+  weight_decay: 0.1
+  beta1: 0.9
+  beta2: 0.95
+  grad_clip: 1.0
+  warmup_ratio: 0.05
+  lr_schedule: "cosine"
+  optimizer: "muon"
+  log_every: 25
+  eval_every: 500
+  eval_batches: 40
+  save_every: 500
+  seed: 42
+  num_workers: 0
+  bf16: true
+  device: "cuda"

@@ -29,6 +29,7 @@ def main() -> None:
     parser.add_argument("--auto-batch", action="store_true", help="Auto-select batch_size/grad_accum from GPU VRAM and world_size.")
     parser.add_argument("--compile", action="store_true", help="Enable torch.compile on CUDA.")
     parser.add_argument("--seed", type=int, default=None, help="Override random seed from YAML.")
+    parser.add_argument("--optimizer", choices=["adamw", "muon"], default=None, help="Override optimizer from YAML.")
     parser.add_argument("--seq-len", type=int, default=None)
     parser.add_argument("--eval-every", type=int, default=None)
     parser.add_argument("--eval-batches", type=int, default=None)
@@ -58,6 +59,8 @@ def main() -> None:
         train_cfg.max_steps = args.max_steps
     if args.seed is not None:
         train_cfg.seed = args.seed
+    if args.optimizer is not None:
+        train_cfg.optimizer = args.optimizer
     if args.seq_len is not None:
         train_cfg.seq_len = args.seq_len
     if args.eval_every is not None:
